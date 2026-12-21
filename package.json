@@ -10,6 +10,7 @@
     "prebuild": "node scripts/copy-engine.mjs",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
+    "pretest": "node scripts/copy-engine.mjs",
     "test": "vitest run"
   },
   "dependencies": {
