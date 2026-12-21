@@ -1,0 +1,123 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { db } from './db/db';
+import type { PlayerLevel } from './ai/prompts';
+import { DEFAULT_MODEL, type AIProvider } from './ai/provider';
+import { createProvider } from './ai/factory';
+import { explanationCache } from './db/db';
+import type { CoachDeps } from './ai/coach';
+import { speak } from './voice/voice';
+
+export interface Settings {
+  /** NanoGPT key. Stored only in this browser's IndexedDB. */
+  apiKey: string;
+  model: string;
+  modelPrice?: string;
+  providerKind: 'nanogpt' | 'mock';
+  level: PlayerLevel;
+  skill: number;
+  useElo: boolean;
+  elo: number;
+  lichessUser?: string;
+  chesscomUser?: string;
+  importSource?: 'lichess' | 'chesscom';
+  /** Voice coaching: speak the verdict and the engine's reply after each move in Play. */
+  speakMoves: boolean;
+  /** Voice coaching: show the mic button for spoken moves and commands. */
+  voiceInput: boolean;
+  voiceRate: number;
+  voiceName: string;
+  /** Opponent in Play: Stockfish at a strength, or Maia (human-like) at a rating. */
+  opponent: 'stockfish' | 'maia';
+  maiaElo: number;
+  /** The player's approximate rating: Maia's opponent input and the "humans find this" estimates. */
+  playerRating: number;
+  /** Draw the engine's top moves as arrows on every board. */
+  showIdeas: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  apiKey: '',
+  model: DEFAULT_MODEL,
+  providerKind: 'nanogpt',
+  level: 'intermediate',
+  skill: 5,
+  useElo: false,
+  elo: 1500,
+  speakMoves: false,
+  voiceInput: false,
+  voiceRate: 1,
+  voiceName: '',
+  opponent: 'stockfish',
+  maiaElo: 1500,
+  playerRating: 1500,
+  showIdeas: false,
+};
+
+interface Ctx {
+  settings: Settings;
+  loaded: boolean;
+  update: (patch: Partial<Settings>) => Promise<void>;
+}
+
+const SettingsContext = createContext<Ctx | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    void db.settings.toArray().then((rows) => {
+      const patch: Record<string, unknown> = {};
+      for (const r of rows) patch[r.key] = r.value;
+      setSettings((s) => ({ ...s, ...(patch as Partial<Settings>) }));
+      setLoaded(true);
+    });
+  }, []);
+
+  const update = useCallback(async (patch: Partial<Settings>) => {
+    setSettings((s) => ({ ...s, ...patch }));
+    await db.settings.bulkPut(Object.entries(patch).map(([key, value]) => ({ key, value })));
+  }, []);
+
+  const value = useMemo(() => ({ settings, loaded, update }), [settings, loaded, update]);
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): Ctx {
+  const c = useContext(SettingsContext);
+  if (!c) throw new Error('useSettings outside provider');
+  return c;
+}
+
+/** Coach dependencies for the current settings; provider is null when AI is not configured. */
+export function useCoachDeps(): CoachDeps & { aiReady: boolean; aiReason: string | null } {
+  const { settings } = useSettings();
+  return useMemo(() => {
+    let provider: AIProvider | null = null;
+    let aiReason: string | null = null;
+    try {
+      provider = createProvider({ kind: settings.providerKind, apiKey: settings.apiKey, model: settings.model });
+    } catch (e) {
+      aiReason = (e as Error).message;
+    }
+    return {
+      provider,
+      level: settings.level,
+      model: settings.providerKind === 'mock' ? 'mock' : settings.model,
+      cache: explanationCache,
+      aiReady: provider !== null,
+      aiReason,
+    };
+  }, [settings.providerKind, settings.apiKey, settings.model, settings.level]);
+}
+
+/** Speaks coach text with the user's voice settings. */
+export function useSpeak() {
+  const { settings } = useSettings();
+  return useCallback(
+    (text: string, queue = false) => {
+      speak(text, { rate: settings.voiceRate, voiceName: settings.voiceName, queue });
+    },
+    [settings.voiceRate, settings.voiceName],
+  );
+}

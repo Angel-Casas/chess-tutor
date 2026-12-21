@@ -1,0 +1,82 @@
+<!doctype html>
+<!--
+  Chess Tutor · redesign concepts gallery
+  Each concept is a self-contained prototype in NN-name/index.html (inline CSS + vanilla JS, Google Fonts only).
+  Thumbnails are live iframes at 375×812, scaled down. Open a concept to try it full size.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Tutor · round 2: classic, modern, minimal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:oklch(0.97 0.004 260);--text:oklch(0.22 0.02 260);--text-2:oklch(0.45 0.02 260);--card:oklch(1 0 0);--accent:oklch(0.52 0.2 275);--scale:.56}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{max-width:1360px;margin:0 auto;padding:48px 24px 24px}
+h1{font-size:40px;letter-spacing:-.03em;margin:0;line-height:1.05}
+header p{color:var(--text-2);max-width:62ch;margin:12px 0 0}
+.grid{max-width:1360px;margin:0 auto;padding:8px 24px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(375px * var(--scale) + 24px),1fr));gap:24px}
+.g{background:var(--card);border-radius:20px;padding:12px;box-shadow:0 1px 2px oklch(0.3 0.03 260 / .06),0 12px 32px oklch(0.3 0.03 260 / .08);display:flex;flex-direction:column;gap:12px}
+.frame{width:calc(375px * var(--scale));height:calc(812px * var(--scale));margin:0 auto;border-radius:14px;overflow:hidden;position:relative;background:oklch(0.9 0 0)}
+.frame iframe{border:0;width:375px;height:812px;transform:scale(var(--scale));transform-origin:0 0;position:absolute;left:0;top:0}
+.meta{display:flex;gap:12px;align-items:flex-start}
+.n{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
+h2{font-size:17px;margin:0}
+h2 a{color:inherit;text-decoration:none}
+h2 a:hover,h2 a:focus-visible{color:var(--accent);text-decoration:underline}
+.meta p{margin:4px 0 0;color:var(--text-2);font-size:13px}
+@media (max-width:480px){:root{--scale:.8}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chess Tutor · round 2: classic, modern, minimal</h1>
+  <p>Ten classic design traditions, made modern and minimal. Inside every concept: Play, Review and Profile tabs (keys 1, 2, 3), a working “Play demo move” button (Space), and Why? / Hint on the coach.</p>
+</header>
+<main class="grid">
+<article class="g">
+  <div class="frame"><iframe src="01-staunton-club/index.html" title="Staunton Club prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">01</span><div><h2><a href="01-staunton-club/index.html">Staunton Club</a></h2><p>A members’ chess club: boxwood and walnut board, ivory paper, garamond headings and quiet gold hairlines.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="02-scoresheet/index.html" title="Scoresheet prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">02</span><div><h2><a href="02-scoresheet/index.html">Scoresheet</a></h2><p>The tournament score sheet reimagined: ruled paper, a real move table, and the coach writing in red pen in the margin.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="03-bauhaus/index.html" title="Bauhaus prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">03</span><div><h2><a href="03-bauhaus/index.html">Bauhaus</a></h2><p>Form follows function: geometric pieces, primary colours used sparingly, and verdicts coded by shape as well as colour.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="04-ink-and-seal/index.html" title="Ink & Seal prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">04</span><div><h2><a href="04-ink-and-seal/index.html">Ink & Seal</a></h2><p>Sumi ink on washi paper: a wood-tone board with star points, brushed dividers, and the verdict pressed as a vermilion seal.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="05-catalogue-card/index.html" title="Catalogue Card prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">05</span><div><h2><a href="05-catalogue-card/index.html">Catalogue Card</a></h2><p>The library card catalogue: typewriter type, call numbers, rubber-stamp verdicts and dotted leaders instead of charts.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="06-chess-column/index.html" title="Chess Column prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">06</span><div><h2><a href="06-chess-column/index.html">Chess Column</a></h2><p>The Sunday newspaper chess column: hatched-square diagrams, double rules, numbered diagrams and justified commentary.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="07-art-deco/index.html" title="Art Deco prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">07</span><div><h2><a href="07-art-deco/index.html">Art Deco</a></h2><p>1920s grand-hotel chess room: black lacquer, brass linework, stepped corners and perfect symmetry.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="08-blueprint/index.html" title="Blueprint prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">08</span><div><h2><a href="08-blueprint/index.html">Blueprint</a></h2><p>An engineering drawing of your game: cyanotype grid, outline pieces, callouts with leader lines and a drawing title block.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="09-gallery-label/index.html" title="Gallery Label prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">09</span><div><h2><a href="09-gallery-label/index.html">Gallery Label</a></h2><p>The board hung like a work of art in a white gallery, with the coach writing the wall label and a red dot marking the moment.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="10-chess-clock/index.html" title="Chess Clock prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">10</span><div><h2><a href="10-chess-clock/index.html">Chess Clock</a></h2><p>Built around the analogue tournament clock: twin dials whose needles show the evaluation, Bodoni numerals and a red flag.</p></div></div>
+</article>
+</main>
+</body>
+</html>

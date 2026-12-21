@@ -1,0 +1,82 @@
+<!doctype html>
+<!--
+  Chess Tutor · redesign concepts gallery
+  Each concept is a self-contained prototype in NN-name/index.html (inline CSS + vanilla JS, Google Fonts only).
+  Thumbnails are live iframes at 375×812, scaled down. Open a concept to try it full size.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Tutor · 10 redesign concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:oklch(0.97 0.004 260);--text:oklch(0.22 0.02 260);--text-2:oklch(0.45 0.02 260);--card:oklch(1 0 0);--accent:oklch(0.52 0.2 275);--scale:.56}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{max-width:1360px;margin:0 auto;padding:48px 24px 24px}
+h1{font-size:40px;letter-spacing:-.03em;margin:0;line-height:1.05}
+header p{color:var(--text-2);max-width:62ch;margin:12px 0 0}
+.grid{max-width:1360px;margin:0 auto;padding:8px 24px 64px;display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(375px * var(--scale) + 24px),1fr));gap:24px}
+.g{background:var(--card);border-radius:20px;padding:12px;box-shadow:0 1px 2px oklch(0.3 0.03 260 / .06),0 12px 32px oklch(0.3 0.03 260 / .08);display:flex;flex-direction:column;gap:12px}
+.frame{width:calc(375px * var(--scale));height:calc(812px * var(--scale));margin:0 auto;border-radius:14px;overflow:hidden;position:relative;background:oklch(0.9 0 0)}
+.frame iframe{border:0;width:375px;height:812px;transform:scale(var(--scale));transform-origin:0 0;position:absolute;left:0;top:0}
+.meta{display:flex;gap:12px;align-items:flex-start}
+.n{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:2px}
+h2{font-size:17px;margin:0}
+h2 a{color:inherit;text-decoration:none}
+h2 a:hover,h2 a:focus-visible{color:var(--accent);text-decoration:underline}
+.meta p{margin:4px 0 0;color:var(--text-2);font-size:13px}
+@media (max-width:480px){:root{--scale:.8}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chess Tutor · 10 redesign concepts</h1>
+  <p>Each thumbnail is the live prototype. Inside every concept: Play, Review and Profile tabs (keys 1, 2, 3), a working “Play demo move” button (Space), and Why? / Hint on the coach.</p>
+</header>
+<main class="grid">
+<article class="g">
+  <div class="frame"><iframe src="01-liquid-glass/index.html" title="Liquid Glass prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">01</span><div><h2><a href="01-liquid-glass/index.html">Liquid Glass</a></h2><p>visionOS-style frosted panels floating over a slow aurora, with crystal pieces on a glass slab.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="02-precision-dark/index.html" title="Precision Dark prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">02</span><div><h2><a href="02-precision-dark/index.html">Precision Dark</a></h2><p>Linear-style near-black with hairlines, one violet accent, keyboard shortcuts everywhere and fast motion.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="03-editorial/index.html" title="Editorial prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">03</span><div><h2><a href="03-editorial/index.html">Editorial</a></h2><p>A chess magazine: cream paper, big serif headlines, and the coach speaking in pull quotes.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="04-neo-brutalist/index.html" title="Neo-Brutalist prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">04</span><div><h2><a href="04-neo-brutalist/index.html">Neo-Brutalist</a></h2><p>Thick black outlines, hard offset shadows and flat primaries; every button snaps into its shadow.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="05-soft-clay/index.html" title="Soft Clay prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">05</span><div><h2><a href="05-soft-clay/index.html">Soft Clay</a></h2><p>Tactile neumorphic clay: extruded pastel surfaces, disc pieces, and squishy springs on every press.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="06-mesh-premium/index.html" title="Mesh Premium prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">06</span><div><h2><a href="06-mesh-premium/index.html">Mesh Premium</a></h2><p>Stripe-like animated mesh gradient behind crisp white cards and fintech-grade numbers.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="07-game-hud/index.html" title="Game HUD prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">07</span><div><h2><a href="07-game-hud/index.html">Game HUD</a></h2><p>Playful and rewarding: XP ring, streaks, pixel pieces, confetti on a best move and bouncy motion.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="08-swiss-minimal/index.html" title="Swiss Minimal prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">08</span><div><h2><a href="08-swiss-minimal/index.html">Swiss Minimal</a></h2><p>A strict grid in black, white and one red: indexed sections, big numerals, motion only as precise slides.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="09-cinematic-noir/index.html" title="Cinematic Noir prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">09</span><div><h2><a href="09-cinematic-noir/index.html">Cinematic Noir</a></h2><p>A spotlight on the board, deep shadows and gold; the coach speaks softly in film subtitles.</p></div></div>
+</article>
+<article class="g">
+  <div class="frame"><iframe src="10-spatial-cards/index.html" title="Spatial Cards prototype" loading="lazy" width="375" height="812"></iframe></div>
+  <div class="meta"><span class="n">10</span><div><h2><a href="10-spatial-cards/index.html">Spatial Cards</a></h2><p>Depth-layered cards that tilt and parallax with your pointer and scroll, and iOS-widget bento tiles for the profile.</p></div></div>
+</article>
+</main>
+</body>
+</html>

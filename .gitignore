@@ -1,0 +1,14 @@
+node_modules
+dist
+dev-dist
+public/engine
+*.local
+.DS_Store
+public/ort
+.maia2_models
+.venv-maia
+public/licenses
+.env*
+*.tsbuildinfo
+# Local working snapshots
+design-concepts-2/_*

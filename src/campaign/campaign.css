@@ -1,0 +1,101 @@
+/*
+  Journey (story campaign). Staunton Club tokens only: ivory paper, walnut ink, mahogany accent, gold hairlines.
+  The map is a gold timeline; chapters are stops on it; narrators sign with a wax seal.
+*/
+
+.story-kicker { margin: 10px 0 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.story h2 { margin-top: 4px; }
+
+/* Hero */
+.story-hero { padding: 6px 0 14px; border-bottom: 1px solid var(--gold); margin-bottom: 6px; }
+.story-hero h2 { font-size: 2.6rem; letter-spacing: 0.01em; }
+.story-tally { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.story-tally span { padding: 8px 0; font-size: 0.82rem; color: var(--text-2); }
+.story-tally span + span { border-left: 1px solid var(--rule); padding-left: 12px; }
+.story-tally strong { font-family: var(--font-head); font-size: 1.6rem; color: var(--text); font-variant-numeric: lining-nums tabular-nums; margin-right: 1px; }
+.story-complete { font-family: var(--font-head); font-style: italic; font-size: 1.15rem; color: var(--accent); }
+
+/* Acts */
+.story-act { margin-top: 18px; }
+.story-act-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.story-act-head h3 { margin: 0; }
+.story-act-head p { margin: 2px 0 0; }
+.story-numeral { font-family: var(--font-head); font-size: 2.4rem; font-weight: 700; color: var(--gold); line-height: 1; min-width: 40px; }
+
+/* Wax seal monogram */
+.story-seal { width: 44px; height: 44px; flex: none; }
+.story-seal circle { fill: var(--accent); }
+.story-seal .story-seal-inner { fill: none; stroke: oklch(0.85 0.05 80 / 0.7); stroke-width: 1; stroke-dasharray: 2 2; }
+.story-seal text { fill: var(--accent-ink); font-family: var(--font-head); font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+
+/* Timeline */
+.story-line { list-style: none; margin: 0; padding: 0; position: relative; }
+.story-line::before { content: ''; position: absolute; left: 63px; top: 0; bottom: 0; width: 1px; background: var(--gold); }
+.story-stop { display: grid; grid-template-columns: 48px 32px 1fr; align-items: center; }
+.story-year { font-family: var(--font-head); font-size: 1.15rem; font-weight: 700; color: var(--text-2); font-variant-numeric: lining-nums tabular-nums; }
+.story-node { justify-self: center; width: 13px; height: 13px; border-radius: 50%; background: var(--bg); border: 1px solid var(--rule-strong); position: relative; z-index: 1; }
+.story-stop.done .story-node { background: var(--gold); border-color: var(--gold); }
+.story-stop.open .story-node { border: 2px solid var(--accent); }
+.story-stop.next .story-node { background: var(--accent); box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--accent); animation: story-beacon 2.2s ease-in-out infinite; }
+@keyframes story-beacon { 50% { box-shadow: 0 0 0 4px var(--bg), 0 0 0 9px oklch(0.4 0.08 40 / 0); } }
+.story-stop-btn { width: 100%; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 12px 0 12px 6px; min-height: 64px; }
+.story-stop-btn:hover:not(:disabled) { background: oklch(0.7 0.09 80 / 0.07); }
+.story-stop-title { font-family: var(--font-head); font-size: 1.25rem; font-weight: 700; line-height: 1.15; }
+.story-stop.locked .story-year, .story-stop.locked .story-stop-title { color: var(--text-2); opacity: 0.55; }
+.story-stop.locked .story-stop-btn:disabled { opacity: 1; }
+.story-stop.next .story-stop-title { color: var(--accent); }
+
+/* Wax seals earned */
+.story-wax { display: inline-flex; gap: 5px; margin-top: 4px; }
+.story-wax span { width: 14px; height: 14px; border-radius: 50%; border: 1px dashed var(--rule-strong); }
+.story-wax span.on { border: 0; background: radial-gradient(circle at 35% 35%, oklch(0.55 0.13 35), var(--accent) 60%, oklch(0.3 0.07 35)); }
+.story-wax.animate span { width: 34px; height: 34px; }
+.story-wax.animate span.on { animation: story-stamp 520ms var(--ease-spring) both; }
+@keyframes story-stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-25deg); } 70% { opacity: 1; transform: scale(0.92); } 100% { transform: scale(1); } }
+
+/* Cabinet */
+.story-cabinet { margin-top: 26px; border-top: 1px solid var(--gold); padding-top: 6px; }
+.story-cabinet ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+.story-cabinet li { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); min-height: 84px; }
+.story-cabinet li strong { font-family: var(--font-head); font-size: 1.05rem; line-height: 1.15; }
+.story-cabinet li.empty strong { color: var(--rule-strong); font-size: 1.5rem; }
+
+/* Chapter */
+.story-chapter-top { margin-bottom: 0; }
+.story-chapter-head h2 { font-size: 2.3rem; margin-bottom: 4px; }
+.story-narrator { margin: 10px 0; padding: 12px 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--rule); }
+.story-narrator-head { display: flex; align-items: center; gap: 10px; }
+.story-narrator-head figcaption { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.story-narrator-head figcaption strong { font-family: var(--font-head); font-size: 1.2rem; }
+.story-narrator-head button.speak { margin: 0; }
+.story-text { margin: 10px 0 0; font-family: var(--font-head); font-size: 1.22rem; line-height: 1.5; animation: screen-in 420ms var(--ease-out) both; }
+.story-text::first-letter { float: left; font-size: 3.3rem; line-height: 0.85; font-weight: 700; color: var(--accent); margin: 4px 8px 0 0; }
+.story-text.loading { opacity: 0.45; }
+.story-lesson { border-left: 2px solid var(--gold); padding: 2px 0 2px 12px; margin: 12px 0; }
+.story-note { font-family: var(--font-head); font-style: italic; font-size: 1.08rem; color: var(--text-2); }
+.story-caption { font-family: var(--font-head); font-size: 1.12rem; min-height: 3em; }
+.story-ask { margin-top: 6px; }
+.story-whisper { margin: 8px 0; padding: 4px 0 4px 12px; border-left: 2px solid var(--accent); font-family: var(--font-head); font-style: italic; font-size: 1.1rem; line-height: 1.45; animation: screen-in 320ms var(--ease-out) both; }
+.story-whisper-name { display: block; font-family: var(--font-body); font-style: normal; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+
+/* Outro */
+.story-result { text-align: center; padding: 14px 0 4px; }
+.story-result .story-wax { gap: 14px; }
+.story-keepsake { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; margin: 10px 0; border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: 3px; background: var(--paper-2); }
+.story-keepsake strong { font-family: var(--font-head); font-size: 1.35rem; }
+.story-unlock { border-top: 1px dashed var(--rule-strong); padding-top: 8px; margin-top: 8px; }
+
+@media (min-width: 1024px) {
+  .screen.story:not(.chapter) { max-width: 760px; }
+  .story-hero h2 { font-size: 3.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-stop.next .story-node { animation: none; }
+}
+
+/* With a seventh tab the bar gets tight on phones: smaller labels that never run into each other */
+@media (max-width: 520px) {
+  .tabs:has(> button:nth-child(7)) button { font-size: 0.6rem; letter-spacing: 0; padding-left: 1px; padding-right: 1px; }
+  .tabs:has(> button:nth-child(7)) button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
