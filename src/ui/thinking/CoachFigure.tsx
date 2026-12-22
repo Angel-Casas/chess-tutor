@@ -1,12 +1,13 @@
 /**
- * The coach: a knight built from small tiles that is always there during a game. While it thinks,
+ * The coach: a knight built from small tiles that is always there during a game. Between moves it
+ * slowly turns into the other pieces, and it is a knight again whenever it speaks. While it thinks,
  * its tiles stream into other pieces one by one, and when the answer is ready they come back.
  * Tapping it blows the tiles apart for a moment.
  */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { useDark } from '../../appearance';
 import { Flock, type Cell, type Tile } from './flock';
-import { COLORS, drawTiles, ORDER, pieceCells } from './mosaic';
+import { COLORS, drawTiles, ORDER, pieceCells, type PieceType } from './mosaic';
 
 const MOVING_MS = 31;
 /** Nothing but a slow glint changes at rest, so fewer frames save battery. */
@@ -16,6 +17,8 @@ interface Scene {
   size: number;
   rest: Cell[] | null;
   pieces: Cell[][];
+  /** The shapes it wanders through at rest, starting with `rest`. */
+  idle?: Cell[][];
 }
 
 /** One of the coach's tiles, lent to the board. */
@@ -56,9 +59,10 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       const s = layOut.current(el);
       const cur = live.current;
       if (cur && cur.width === width && cur.height === height && cur.scene.size === s.size) {
-        const same = sameSpot(cur.scene.rest, s.rest);
+        const there = sameSpot(cur.scene.rest, s.rest) && cur.flock.shown === 0;
+        const same = there && !cur.scene.idle === !s.idle;
         cur.scene = s;
-        if (!cur.thinking && s.rest && !same) moveTo(cur.flock, s.rest);
+        if (!cur.thinking && !same) settle(cur.flock, s, there);
         return;
       }
       const d = Math.min(2, window.devicePixelRatio || 1);
@@ -69,6 +73,7 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       // Without a resting place the tiles come in from the left edge.
       flock.place(s.rest ?? Array.from({ length: count }, (_, i) => ({ x: -3, y: (i / count) * (height / s.size), shade: 'light' as const })), count);
       live.current = { flock, scene: s, width, height, thinking: false };
+      settle(flock, s, true);
       sync();
     };
     fit();
@@ -83,10 +88,10 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
     const cur = live.current;
     if (!cur || cur.thinking === want.current) return;
     cur.thinking = want.current;
-    const { pieces, rest } = cur.scene;
+    const { pieces } = cur.scene;
     if (cur.thinking && noMotion()) cur.flock.place(pieces[Math.floor(Math.random() * pieces.length)] ?? [], cur.flock.tiles.length);
     else if (cur.thinking) cur.flock.think(pieces);
-    else if (rest) moveTo(cur.flock, rest);
+    else settle(cur.flock, cur.scene, false);
   }
 
   useEffect(() => {
@@ -112,7 +117,7 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       }
       const d = el.width / cur.width;
       g.setTransform(d, 0, 0, d, 0, 0);
-      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, blink: !still && !moving && time % 4.7 < 0.16 });
+      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, blink: !still && !moving && cur.flock.shown === 0 && time % 4.7 < 0.16 });
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -169,10 +174,17 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
 
 const sameSpot = (a: Cell[] | null, b: Cell[] | null) => a?.length === b?.length && a?.[0]?.x === b?.[0]?.x && a?.[0]?.y === b?.[0]?.y;
 
-function moveTo(flock: Flock, cells: Cell[]) {
-  if (noMotion()) flock.place(cells, flock.tiles.length);
-  else flock.rest(cells);
+/** Back to the resting figure, unless it is `there` already, and on from it if the scene lets it wander. */
+function settle(flock: Flock, { rest, idle }: Scene, there: boolean) {
+  if (!rest) return;
+  if (noMotion()) flock.place(rest, flock.tiles.length);
+  else {
+    if (!there) flock.rest(rest);
+    flock.wander(idle ?? []);
+  }
 }
+
+const IDLE: readonly PieceType[] = ['B', 'R', 'Q', 'K', 'P'];
 
 /** Room the words need above the coach, in pixels. With less than this left over, it stands beside them. */
 const WORDS = 172;
@@ -198,7 +210,11 @@ export function CoachFigure({ thinking, place, lender }: { thinking: boolean; pl
     const ground = bottom / size;
     const middle = el.clientWidth / 2 / size;
     const high = Math.max(9, Math.min(46, Math.floor((bottom - 40) / size)));
-    return { size, rest: pieceCells('N', rows, below ? middle : (18 + wide / 2) / size, ground), pieces: ORDER.map((t) => pieceCells(t, high, middle, ground)) };
+    const resting = (t: PieceType) => pieceCells(t, rows, below ? middle : (18 + wide / 2) / size, ground);
+    const rest = resting('N');
+    // While it explains a mistake it stays a knight.
+    const idle = place === 'game' ? [rest, ...IDLE.map(resting)] : undefined;
+    return { size, rest, idle, pieces: ORDER.map((t) => pieceCells(t, high, middle, ground)) };
   };
   return <TileCanvas thinking={thinking} place={place} scene={scene} lender={lender} />;
 }

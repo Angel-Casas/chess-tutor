@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Flock, HOLD, THINK, type Cell } from '../src/ui/thinking/flock';
+import { Flock, HOLD, THINK, WANDER, WANDER_HOLD, type Cell } from '../src/ui/thinking/flock';
 
 const bounds = { width: 60, height: 44 };
 const block = (x0: number, y0: number, w: number, h: number): Cell[] =>
@@ -73,6 +73,27 @@ describe('coach tiles', () => {
     expect(f.moving).toBe(false);
     run(f, 10);
     expect(filled(f, small)).toBe(small.length);
+  });
+
+  it('wanders slowly at rest, but not while tiles are lent to the board', () => {
+    const slow = WANDER.spread + WANDER.air * 1.15 + 0.1;
+    const f = resting();
+    f.wander([small, big]);
+    run(f, WANDER_HOLD - 0.5);
+    expect(f.moving).toBe(false);
+    f.tiles[0]!.away = true;
+    run(f, WANDER_HOLD * 2);
+    expect(filled(f, small)).toBe(small.length);
+    f.tiles[0]!.away = false;
+    run(f, WANDER_HOLD + slow);
+    expect(filled(f, big)).toBe(big.length);
+    expect(f.shown).toBe(1);
+    run(f, WANDER_HOLD + slow);
+    expect(filled(f, small)).toBe(small.length);
+    expect(f.shown).toBe(0);
+    f.wander([]);
+    run(f, WANDER_HOLD * 2);
+    expect(f.moving).toBe(false);
   });
 
   it('scatters on a tap, stays inside the panel, and gathers again', () => {

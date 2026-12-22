@@ -1,6 +1,6 @@
 /**
- * The motion of the coach's tiles. They rest as one figure, and while the coach thinks they stream
- * from piece to piece: one tile after another lifts off the top, curves through the air and lands
+ * The motion of the coach's tiles. At rest they slowly wander from piece to piece, and while the
+ * coach thinks they stream: one tile after another lifts off the top, curves through the air and lands
  * on the next piece, which grows from the bottom up. Pure maths, no drawing, in tile units.
  */
 
@@ -47,8 +47,11 @@ interface Pace {
 
 export const THINK: Pace = { spread: 3, air: 1.2, swing: 1 };
 export const RETURN: Pace = { spread: 0.8, air: 0.8, swing: 0.35 };
-/** Seconds a finished piece stands still before the next change. */
+/** At rest: slow and close to the figure, so it doesn't pull the eye off the board. */
+export const WANDER: Pace = { spread: 7, air: 1.8, swing: 0.2 };
+/** Seconds a finished piece stands still before the next change, while thinking and at rest. */
 export const HOLD = 1.2;
+export const WANDER_HOLD = 14;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -58,7 +61,8 @@ export class Flock {
   private time = 0;
   private settled = 0;
   private pieces: Cell[][] = [];
-  private piece = -1;
+  private piece = 0;
+  private round = { pace: THINK, hold: HOLD };
   private wave = 0;
 
   constructor(
@@ -71,11 +75,17 @@ export class Flock {
     return this.tiles.some((t) => t.flight || t.next);
   }
 
+  /** Which of the pieces it shows or is turning into. 0 is the resting figure unless it is thinking. */
+  get shown(): number {
+    return this.piece;
+  }
+
   /** Puts `count` tiles straight onto a shape. */
   place(cells: Cell[], count = cells.length) {
     if (!cells.length) return;
     const n = Math.max(count, cells.length);
     this.pieces = [];
+    this.piece = 0;
     this.tiles = Array.from({ length: n }, (_, i) => {
       const home = cells[Math.floor((i * cells.length) / n)]!;
       return { x: home.x, y: home.y, home, next: null, flight: null };
@@ -86,6 +96,7 @@ export class Flock {
   think(pieces: Cell[][]) {
     this.pieces = pieces.filter((p) => p.length > 0);
     if (!this.pieces.length) return;
+    this.round = { pace: THINK, hold: HOLD };
     this.piece = Math.floor(this.random() * this.pieces.length);
     this.send(this.pieces[this.piece]!, THINK);
   }
@@ -93,7 +104,16 @@ export class Flock {
   /** Back to one shape, and stay there. */
   rest(cells: Cell[]) {
     this.pieces = [];
+    this.piece = 0;
     this.send(cells, RETURN);
+  }
+
+  /** From the resting figure, which is the first of these, slowly on to the others and round again. */
+  wander(pieces: Cell[][]) {
+    this.pieces = pieces.filter((p) => p.length > 0);
+    this.piece = 0;
+    this.settled = 0;
+    this.round = { pace: WANDER, hold: WANDER_HOLD };
   }
 
   /** Queues every tile for a new shape: the highest leave first, the lowest places fill first. */
@@ -151,7 +171,8 @@ export class Flock {
     let busy = false;
     for (const t of this.tiles) {
       if (t.next && this.time >= t.next.at) this.launch(t, t.next.cell, t.next.side);
-      if (t.next) busy = true;
+      // It keeps its shape while some of its tiles are pointing at the board.
+      if (t.next || t.away) busy = true;
       const f = t.flight;
       if (!f) continue;
       const raw = (this.time - f.start) / f.length;
@@ -173,10 +194,10 @@ export class Flock {
       t.y = a * y0 + b * y1 + c * y2 + d * y3;
     }
     this.settled = busy ? 0 : this.settled + dt;
-    if (this.pieces.length && this.settled >= HOLD) {
+    if (this.pieces.length && this.settled >= this.round.hold) {
       this.settled = 0;
       this.piece = (this.piece + 1) % this.pieces.length;
-      this.send(this.pieces[this.piece]!, THINK);
+      this.send(this.pieces[this.piece]!, this.round.pace);
     }
   }
 }
