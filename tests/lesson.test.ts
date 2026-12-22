@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { buildLesson, explanationSteps, netLoss, paginate, shouldStop, STEP_CHARS, threatsFrom } from '../src/coach/lesson';
 import { playSanLine } from '../src/game/chessUtil';
+import { linkWords, type LinkContext } from '../src/coach/links';
 import type { MoveAnalysis } from '../src/coach/types';
 
 const at = (moves: string) => {
@@ -92,5 +93,53 @@ describe('AI text', () => {
     const s = explanationSteps(bait(), e);
     expect(s.map((x) => x.text).join(' ')).toBe(`${e.summary} ${e.idea}`);
     expect(s[s.length - 1]!.fen).toBe(BEFORE);
+  });
+});
+
+describe('words tied to the board', () => {
+  const show = (text: string, ctx: Partial<LinkContext> = {}) =>
+    linkWords(text, { fen: AFTER, endFen: AFTER, me: 'w', ...ctx }).map((l) => `${text.slice(l.start, l.end)}=${l.square}${l.ray ? `:${l.ray.from}${l.ray.to}` : ''}`);
+  const step = (i: number, a = bait()) => {
+    const s = buildLesson(a)[i]!;
+    return s.links!.map((l) => `${s.text.slice(l.start, l.end)}=${l.square}${l.ray ? `:${l.ray.from}${l.ray.to}` : ''}${l.ply ? `@${l.ply}` : ''}`);
+  };
+
+  it('links the mistake, the reply and what it attacks, and the better move', () => {
+    expect(step(0)).toEqual(['Nxe5=e5']);
+    expect(step(1)).toEqual(['queen=g5', 'knight on e5=e5:g5e5', 'pawn on g2=g2:g5g2']);
+    expect(step(3)).toEqual(['Nxd4=f3:f3d4', 'knight=d4']);
+  });
+  it('gives each piece its own colour', () => {
+    const tones = buildLesson(bait())[1]!.links!.map((l) => l.tone);
+    expect(tones).toEqual(['foe', 'mine', 'mine2']);
+  });
+  it('ties each move of a line to the moment the board plays it, and mate to the king', () => {
+    expect(step(2)).toEqual(['Nxf7=f7:e5f7@1', 'Qxg2=g2:g5g2@2', 'Rf1=f1:h1f1@3', 'Qxe4+=e4:g2e4@4', 'Be2=e2:c4e2@5', 'Nf3#=f3:d4f3@6', 'checkmate=e1:f3e1']);
+  });
+  it('leaves words plain when they could mean more than one piece', () => {
+    expect(show('Your rook is passive.')).toEqual([]);
+    expect(show('The queen is strong.')).toEqual([]);
+    expect(show('It costs a pawn.')).toEqual([]);
+    expect(show('Your king safety matters more than a knight fork.')).toEqual([]);
+  });
+  it('checks what stands on a square before linking a piece there', () => {
+    expect(show('Your knight on e5 is loose.')).toEqual(['knight on e5=e5']);
+    expect(show('Your bishop on e5 is loose.')).toEqual([]);
+    expect(show('Black’s knight on e5 is loose.')).toEqual([]);
+    expect(show('Your knight on d4 is loose.')).toEqual([]);
+  });
+  it('knows whose piece is meant', () => {
+    expect(show('Your queen watches Black’s queen, and their king is safe.')).toEqual(['queen=d1', 'queen=d8', 'king=e8']);
+    const black = linkWords('Your queen is active.', { fen: AFTER, endFen: AFTER, me: 'b' });
+    expect(black.map((l) => [l.square, l.tone])).toEqual([['d8', 'mine']]);
+  });
+  it('links legal moves and squares, and nothing impossible', () => {
+    expect(show('Black plays Qg5 and eyes d5.')).toEqual(['Qg5=d8:d8g5', 'd5=d5']);
+    expect(show('Qh1 wins.')).toEqual([]);
+  });
+  it('links AI explanations too', () => {
+    const e = { summary: 'Your knight took a poisoned pawn.', idea: 'With Nxd4 you trade the knight on d4. Your king castles next.', better_move_san: 'Nxd4', themes: [] };
+    const all = explanationSteps(bait(), e).flatMap((s) => s.links!.map((l) => `${s.text.slice(l.start, l.end)}=${l.square}`));
+    expect(all).toEqual(['Nxd4=f3', 'knight on d4=d4', 'king=e1']);
   });
 });

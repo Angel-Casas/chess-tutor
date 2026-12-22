@@ -3,10 +3,10 @@
  * its tiles stream into other pieces one by one, and when the answer is ready they come back.
  * Tapping it blows the tiles apart for a moment.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { useDark } from '../../appearance';
-import { Flock, type Cell } from './flock';
-import { drawTiles, ORDER, pieceCells } from './mosaic';
+import { Flock, type Cell, type Tile } from './flock';
+import { COLORS, drawTiles, ORDER, pieceCells } from './mosaic';
 
 const MOVING_MS = 31;
 /** Nothing but a slow glint changes at rest, so fewer frames save battery. */
@@ -18,10 +18,24 @@ interface Scene {
   pieces: Cell[][];
 }
 
+/** One of the coach's tiles, lent to the board. */
+export interface Loan {
+  color: string;
+  /** Where it belongs right now, in client pixels. */
+  where: () => [number, number];
+  back: () => void;
+}
+export interface TileLender {
+  /** Up to `count` tiles, never letting more than `share` of the figure be away at once. */
+  lend: (count: number, share: number) => Loan[];
+  /** A place in the figure to fly from or to without taking a tile. */
+  spare: () => Loan | null;
+}
+
 const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** `scene` lays the shapes out for the current size of the canvas. A new `place` lays them out again. */
-function TileCanvas({ thinking, place, scene }: { thinking: boolean; place: string; scene: (canvas: HTMLCanvasElement) => Scene }) {
+function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; place: string; scene: (canvas: HTMLCanvasElement) => Scene; lender?: Ref<TileLender> }) {
   const dark = useDark();
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<{ flock: Flock; scene: Scene; width: number; height: number; thinking: boolean } | null>(null);
@@ -104,6 +118,46 @@ function TileCanvas({ thinking, place, scene }: { thinking: boolean; place: stri
     return () => cancelAnimationFrame(raf);
   }, [tone]);
 
+  useImperativeHandle(lender, () => {
+    const loan = (tiles: Tile[]): Loan => {
+      const first = tiles[0]!;
+      return {
+        color: COLORS[tone][first.home.shade],
+        where: () => {
+          const r = canvas.current?.getBoundingClientRect();
+          const size = live.current?.scene.size ?? 0;
+          return [(r?.left ?? 0) + first.home.x * size, (r?.top ?? 0) + first.home.y * size];
+        },
+        back: () => tiles.forEach((t) => (t.away = false)),
+      };
+    };
+    return {
+      lend: (count, share) => {
+        // Several tiles can rest in one place, and they leave together.
+        const places = new Map<string, Tile[]>();
+        for (const t of live.current?.flock.tiles ?? []) {
+          const key = `${t.home.x},${t.home.y}`;
+          places.set(key, [...(places.get(key) ?? []), t]);
+        }
+        const all = [...places.values()];
+        const here = all.filter((p) => !p[0]!.away);
+        const room = Math.max(0, Math.floor(all.length * share) - (all.length - here.length));
+        const picked = here
+          .map((p) => ({ p, k: Math.random() }))
+          .sort((a, b) => a.k - b.k)
+          .slice(0, Math.min(count, room))
+          .map(({ p }) => p);
+        for (const p of picked) for (const t of p) t.away = true;
+        return picked.map(loan);
+      },
+      spare: () => {
+        const tiles = live.current?.flock.tiles ?? [];
+        const t = tiles[Math.floor(Math.random() * tiles.length)];
+        return t ? loan([t]) : null;
+      },
+    };
+  }, [tone]);
+
   const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     const cur = live.current;
     if (!cur || noMotion()) return;
@@ -127,7 +181,7 @@ const WORDS = 172;
  * Fills its positioned parent and stands on the row of buttons there (marked data-coach-floor).
  * Tells the parent how much room it takes: data-coach is "below" or "beside", --coach-w and --coach-h its size.
  */
-export function CoachFigure({ thinking, place }: { thinking: boolean; place: string }) {
+export function CoachFigure({ thinking, place, lender }: { thinking: boolean; place: string; lender?: Ref<TileLender> }) {
   const scene = (el: HTMLCanvasElement): Scene => {
     const box = el.parentElement!;
     const floor = box.querySelector<HTMLElement>('[data-coach-floor]');
@@ -146,7 +200,7 @@ export function CoachFigure({ thinking, place }: { thinking: boolean; place: str
     const high = Math.max(9, Math.min(46, Math.floor((bottom - 40) / size)));
     return { size, rest: pieceCells('N', rows, below ? middle : (18 + wide / 2) / size, ground), pieces: ORDER.map((t) => pieceCells(t, high, middle, ground)) };
   };
-  return <TileCanvas thinking={thinking} place={place} scene={scene} />;
+  return <TileCanvas thinking={thinking} place={place} scene={scene} lender={lender} />;
 }
 
 /** The thinking coach as a block of its own, for places where the answer appears below a button. */

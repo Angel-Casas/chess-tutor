@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ChessboardOptions } from 'react-chessboard';
+import type { LinkTone } from '../coach/links';
 
 /**
  * Staunton Club theme for every board in the app.
@@ -35,6 +36,17 @@ export const ARROW = {
   ideas: ['oklch(0.45 0.12 250 / 0.85)', 'oklch(0.45 0.12 250 / 0.55)', 'oklch(0.45 0.12 250 / 0.35)'],
   /** The book move in "Learn an opening": gold. */
   book: 'oklch(0.62 0.13 75 / 0.9)',
+};
+
+/** Pieces and moves the coach names: the word and its square share one of these. Red is always the opponent, green the better move. */
+export const TONES: Record<LinkTone, string> = {
+  foe: 'oklch(0.48 0.16 25)',
+  foe2: 'oklch(0.5 0.12 50)',
+  mine: 'oklch(0.45 0.12 250)',
+  mine2: 'oklch(0.42 0.13 335)',
+  mine3: 'oklch(0.45 0.08 200)',
+  better: 'oklch(0.46 0.11 155)',
+  square: 'oklch(0.45 0.07 90)',
 };
 
 const C = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;

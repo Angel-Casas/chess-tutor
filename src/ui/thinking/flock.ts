@@ -27,6 +27,8 @@ export interface Tile {
   home: Cell;
   next: { cell: Cell; at: number; side: number } | null;
   flight: Flight | null;
+  /** Lent to the board: its place in the figure stays empty until it is back. */
+  away?: boolean;
 }
 
 export interface Bounds {

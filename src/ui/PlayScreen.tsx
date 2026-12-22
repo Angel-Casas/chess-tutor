@@ -24,7 +24,8 @@ import { CoachStop, useLessonBoard } from './CoachStop';
 import { ScreenHead } from './ScreenHead';
 import { Icon } from './icons';
 import { useDark } from '../appearance';
-import { CoachFigure, useLasting } from './thinking/CoachFigure';
+import { CoachFigure, useLasting, type TileLender } from './thinking/CoachFigure';
+import { TileMarks } from './thinking/TileMarks';
 
 interface Lesson {
   analysis: MoveAnalysis;
@@ -76,12 +77,15 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   }, [state.stopped, state.lastAnalysis, openLesson]);
   const step = lesson ? lesson.steps[lesson.index]! : null;
   const lessonBoard = useLessonBoard(step);
+  const coachTiles = useRef<TileLender>(null);
+  const marks = step && lessonBoard && asking !== 'why' ? lessonBoard.lit.map((i) => step.links![i]!) : [];
+  const framed = useMemo(() => new Set(step?.links?.map((l) => l.square)), [step]);
 
   const spokenStep = useRef<LessonStep | null>(null);
   useEffect(() => {
     if (!step || step === spokenStep.current) return;
     spokenStep.current = step;
-    if (settings.speakMoves) speak(step.text);
+    if (settings.speakMoves) speak(step.say ?? step.text);
   }, [step, settings.speakMoves, speak]);
 
   const leaveLesson = () => {
@@ -123,7 +127,12 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   );
 
   const onSquareClick = ({ square, piece }: { square: string; piece: { pieceType: string } | null }) => {
-    if (!myTurn || lesson) return;
+    if (lesson) {
+      const i = step?.links?.findIndex((l) => l.square === square) ?? -1;
+      if (i >= 0 && asking !== 'why') lessonBoard?.focus(i);
+      return;
+    }
+    if (!myTurn) return;
     if (selected && game.legalTargets(selected).includes(square)) {
       tryMove(selected, square);
       return;
@@ -362,11 +371,13 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
       </div>
 
       <div className="game-side">
-        <CoachFigure thinking={waiting !== null || (lesson !== null && asking === 'why')} place={lesson ? 'lesson' : 'game'} />
+        <CoachFigure thinking={waiting !== null || (lesson !== null && asking === 'why')} place={lesson ? 'lesson' : 'game'} lender={coachTiles} />
         {lesson ? (
           <CoachStop
             steps={lesson.steps}
             index={lesson.index}
+            lit={lessonBoard?.lit ?? []}
+            onFocus={(i) => lessonBoard?.focus(i)}
             onIndex={(index) => setLesson({ ...lesson, index })}
             onWhy={lesson.explained ? null : () => void onWhy(lesson)}
             asking={asking === 'why'}
@@ -494,6 +505,7 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
           </>
         )}
       </div>
+      <TileMarks links={marks} framed={framed} white={orientation === 'w'} lender={coachTiles} />
     </div>
   );
 }

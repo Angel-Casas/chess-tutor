@@ -7,6 +7,7 @@ import { Chess, type Color, type Move, type Square } from 'chess.js';
 import type { ExplainMoveOutput, PlayerLevel } from '../ai/prompts';
 import { PIECE_VALUE, playSanLine } from '../game/chessUtil';
 import { isError } from './classify';
+import { linkWords, type LinkContext, type WordLink } from './links';
 import type { MoveAnalysis } from './types';
 
 export interface LessonStep {
@@ -19,6 +20,10 @@ export interface LessonStep {
   arrows?: { from: string; to: string; kind: 'threat' | 'better' }[];
   /** Squares outlined once the step has played out. */
   hot?: string[];
+  /** Words tied to a piece, a square or a move on the board. */
+  links?: WordLink[];
+  /** Read aloud in place of `text`, when that lists moves. */
+  say?: string;
 }
 
 export type SkillId = 'apprentice' | 'amateur' | 'regular' | 'expert' | 'grandmaster';
@@ -94,6 +99,12 @@ function standing(cp: number): string {
   return 'you make it harder for your opponent';
 }
 
+/** Finishes a step by tying its words to the board. */
+const linked = (step: LessonStep, ctx: Omit<LinkContext, 'fen' | 'endFen'>): LessonStep => ({
+  ...step,
+  links: linkWords(step.text, { ...ctx, fen: step.fen, endFen: step.play?.[step.play.length - 1]?.fen ?? step.fen }),
+});
+
 const frames = (moves: Move[]) => moves.map((m) => ({ fen: m.after, from: m.from, to: m.to }));
 
 /** Says what the better move does, using only what can be read off the board. */
@@ -127,11 +138,13 @@ export function buildLesson(a: MoveAnalysis): LessonStep[] {
   const evalBefore = mine(a.evalBeforeWhite);
   const mated = evalAfter <= -9000;
   const reply = line[0];
+  const own = playSanLine(a.fenBefore, [a.san]);
+  const push = (step: LessonStep, ctx: Omit<LinkContext, 'fen' | 'endFen' | 'me'>) => steps.push(linked(step, { me, ...ctx }));
 
   // 1 · the reply, or the chance that was missed
-  if (evalBefore >= 9000 && !mated) steps.push({ text: `${a.san} lets a forced checkmate slip away.`, fen: a.fenAfter, hot: [played.to] });
-  else if (mated) steps.push({ text: `${a.san} allows a forced checkmate.`, fen: a.fenAfter, hot: [played.to] });
-  else steps.push({ text: `${a.san} costs you ${pawns(a.cpLoss)}. Here is what your opponent can do now.`, fen: a.fenAfter, hot: [played.to] });
+  if (evalBefore >= 9000 && !mated) push({ text: `${a.san} lets a forced checkmate slip away.`, fen: a.fenAfter, hot: [played.to] }, { done: own });
+  else if (mated) push({ text: `${a.san} allows a forced checkmate.`, fen: a.fenAfter, hot: [played.to] }, { done: own });
+  else push({ text: `${a.san} costs you ${pawns(a.cpLoss)}. Here is what your opponent can do now.`, fen: a.fenAfter, hot: [played.to] }, { done: own });
 
   // 2 · the punishing move and what it hits
   if (reply) {
@@ -149,13 +162,17 @@ export function buildLesson(a: MoveAnalysis): LessonStep[] {
         : what.length
           ? `${who} goes to ${reply.to}.${also}`
           : `The strongest reply is ${reply.san}.`;
-    steps.push({
-      text,
-      fen: a.fenAfter,
-      play: frames([reply]),
-      arrows: hits.map((h) => ({ from: reply.to, to: h.square, kind: 'threat' as const })),
-      hot: reply.captured ? [reply.to] : [],
-    });
+    const attacks = hits.map((h) => ({ from: reply.to, to: h.square }));
+    push(
+      {
+        text,
+        fen: a.fenAfter,
+        play: frames([reply]),
+        arrows: attacks.map((x) => ({ ...x, kind: 'threat' as const })),
+        hot: reply.captured ? [reply.to] : [],
+      },
+      { done: [reply], about: [reply.to], attacks },
+    );
   }
 
   // 3 · where the line leads, when it tells more than the reply alone
@@ -164,18 +181,24 @@ export function buildLesson(a: MoveAnalysis): LessonStep[] {
     const last = rest[rest.length - 1]!;
     // Only claim a loss when nothing is left hanging at the end of the line and the engine's verdict agrees.
     const unsettled = !!last.captured && last.color !== me && new Chess(last.after).isAttacked(last.to, me);
-    const own = playSanLine(a.fenBefore, [a.san]);
     const net = netLoss([...own, ...line], me);
     const loss = net && !unsettled && a.cpLoss >= 80 && evalAfter < 0 ? net : null;
     const text = last.san.includes('#') && last.color !== me ? 'If you carry on, it ends in checkmate.' : loss ? `Play it out and you have given up ${loss}.` : null;
     if (text) {
       const king = new Chess(last.after).findPiece({ type: 'k', color: me })[0];
-      steps.push({ text, fen: reply!.after, play: frames(rest), hot: last.san.includes('#') && king ? [king] : [last.to] });
+      // Name the moves too, so each word can light up as the board plays it.
+      const moves = `${rest.map((m) => m.san).join(', ')}. ${text}`;
+      const fits = moves.length <= STEP_CHARS;
+      push(
+        { text: fits ? moves : text, say: text, fen: reply!.after, play: frames(rest), hot: last.san.includes('#') && king ? [king] : [last.to] },
+        { played: fits ? rest : undefined },
+      );
     }
   }
 
   // 4 · the better move
-  if (best) steps.push({ text: betterText(best, me, evalBefore), fen: a.fenBefore, arrows: [{ from: best.from, to: best.to, kind: 'better' }] });
+  if (best)
+    push({ text: betterText(best, me, evalBefore), fen: a.fenBefore, arrows: [{ from: best.from, to: best.to, kind: 'better' }] }, { better: best, about: [best.captured ? best.to : best.from] });
   return steps;
 }
 
@@ -211,9 +234,12 @@ export function paginate(text: string, max = STEP_CHARS): string[] {
 /** The AI's explanation as steps: what went wrong over the position you reached, the idea over the better move. */
 export function explanationSteps(a: MoveAnalysis, e: ExplainMoveOutput): LessonStep[] {
   const b = { from: a.bestUci.slice(0, 2), to: a.bestUci.slice(2, 4), kind: 'better' as const };
+  const me = a.color;
+  const done = playSanLine(a.fenBefore, [a.san]);
+  const better = playSanLine(a.fenBefore, [a.bestSan])[0];
   return [
-    ...paginate(e.summary).map((text) => ({ text, fen: a.fenAfter, hot: [a.uci.slice(2, 4)] })),
-    ...paginate(e.idea).map((text) => ({ text, fen: a.fenBefore, arrows: [b] })),
+    ...paginate(e.summary).map((text) => linked({ text, fen: a.fenAfter, hot: [a.uci.slice(2, 4)] }, { me, done })),
+    ...paginate(e.idea).map((text) => linked({ text, fen: a.fenBefore, arrows: [b] }, { me, better })),
   ];
 }
 

@@ -5,7 +5,7 @@ import type { Cell, Shade, Tile } from './flock';
 export type Tone = 'dark' | 'light';
 
 /** Dark wood on the light page, pale wood on the dark one. */
-const COLORS: Record<Tone, Record<Shade | 'glint', string>> = {
+export const COLORS: Record<Tone, Record<Shade | 'glint', string>> = {
   light: { light: '#7a4a35', mid: '#5b3524', dark: '#3a2117', mark: '#d3a855', glint: '#a87a35' },
   dark: { light: '#fbf3e2', mid: '#e8d3ab', dark: '#a8714f', mark: '#a2452c', glint: '#d3a855' },
 };
@@ -94,6 +94,7 @@ export function drawTiles(g: CanvasRenderingContext2D, f: Frame) {
   // Several tiles can share a cell: one at rest wins over one flying past.
   const cells = new Map<number, { x: number; y: number; tile: Tile }>();
   for (const tile of f.tiles) {
+    if (tile.away) continue;
     const x = Math.round(tile.x);
     const y = Math.round(tile.y);
     if (x < 0 || y < 0 || x >= cols || y * size >= height) continue;
