@@ -31,6 +31,7 @@ import { explainOpening, type CoachResult } from '../ai/coach';
 import type { OpeningOutput } from '../ai/prompts';
 import { useCoachDeps, useSettings } from '../settings';
 import { SourceNote } from './CoachPanel';
+import { ThinkingCard } from './thinking/ThinkingTiles';
 import { SpeakButton } from './SpeakButton';
 
 type View = { kind: 'list' } | { kind: 'build'; base?: RepLine } | { kind: 'train'; line: RepLine | null } | { kind: 'learn' };
@@ -497,6 +498,7 @@ function BuildView({ color, lines, base, onDone }: { color: Color; lines: RepLin
           Save line
         </button>
       </div>
+      <ThinkingCard active={busy} />
       {plans && <OpeningPlans r={plans} />}
     </div>
   );
@@ -985,6 +987,7 @@ function LearnView({ color, lines, onSaved, onExit }: { color: Color; lines: Rep
           {busy ? 'Thinking…' : 'Explain the plans'}
         </button>
       </div>
+      <ThinkingCard active={busy} />
       {plans && <OpeningPlans r={plans} />}
     </div>
   );

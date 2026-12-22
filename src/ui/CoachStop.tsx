@@ -2,11 +2,12 @@
  * The coach's lesson: the game stops and the board acts out a few short steps.
  * `useLessonBoard` drives the board; `CoachStop` is the panel under it. Nothing here ever scrolls.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { LessonStep } from '../coach/lesson';
 import { Icon } from './icons';
 import { ARROW, HL } from './theme';
 import type { BoardArrow } from './BoardArrows';
+import { ThinkingTiles } from './thinking/ThinkingTiles';
 
 const FIRST_MOVE_MS = 700;
 const MOVE_MS = 850;
@@ -65,24 +66,24 @@ interface Props {
 export function CoachStop({ steps, index, onIndex, onWhy, asking, note, onTakeBack, onLeave, leaveLabel }: Props) {
   const step = steps[index]!;
   const end = index === steps.length - 1;
+  const actions = useRef<HTMLDivElement>(null);
   return (
     <section className="coach-stop" aria-label="Coach">
+      <ThinkingTiles active={asking} tone="dark" top={62} floor={actions} />
       <div className="steps" role="img" aria-label={`Step ${index + 1} of ${steps.length}`}>
         {steps.map((_, i) => (
           <i key={i} className={i <= index ? 'on' : ''} />
         ))}
       </div>
-      <p aria-live="polite">{step.text}</p>
+      <p className={asking ? 'waiting' : undefined} aria-live="polite">
+        {asking ? 'The coach is thinking…' : step.text}
+      </p>
       <div className="stop-extra">
         {note && <span>{note}</span>}
-        {end && onWhy && (
-          <button onClick={onWhy} disabled={asking}>
-            {asking ? 'Thinking…' : 'Explain it in words'}
-          </button>
-        )}
+        {end && onWhy && !asking && <button onClick={onWhy}>Explain it in words</button>}
       </div>
-      <div className="stop-actions">
-        <button className="round" aria-label="Previous step" disabled={index === 0} onClick={() => onIndex(index - 1)}>
+      <div className="stop-actions" ref={actions}>
+        <button className="round" aria-label="Previous step" disabled={index === 0 || asking} onClick={() => onIndex(index - 1)}>
           <Icon name="back" />
         </button>
         {end ? (

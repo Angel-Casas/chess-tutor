@@ -23,6 +23,7 @@ import { ideaArrows, useIdeas } from './Ideas';
 import { CoachStop, useLessonBoard } from './CoachStop';
 import { ScreenHead } from './ScreenHead';
 import { Icon } from './icons';
+import { ThinkingTiles, useLasting } from './thinking/ThinkingTiles';
 
 interface Lesson {
   analysis: MoveAnalysis;
@@ -252,6 +253,12 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   const ideas = useIdeas(myTurn && inGame ? state.fen : null, settings.showIdeas);
   const arrows = useMemo(() => ideaArrows(state.fen, ideas), [state.fen, ideas]);
 
+  // ---- Waiting ------------------------------------------------------------------------------
+  // Tiles fill the quiet space under the board, unless there is something to read there.
+  const lastSlip = state.lastAnalysis && state.lastAnalysis.verdict !== 'best' && state.lastAnalysis.verdict !== 'good';
+  const opponentWait = useLasting(state.status === 'playing' && !state.stopped && (state.engineThinking || state.coachThinking), 500);
+  const waiting = panel === 'moves' || lesson ? null : asking === 'hint' ? 'The coach is thinking…' : opponentWait && !lastSlip ? (state.engineThinking ? `${state.opponent.name} is thinking…` : 'The coach is checking your move…') : null;
+
   // ---- Choosing an opponent ---------------------------------------------------------------
   if (!inGame) {
     return (
@@ -366,7 +373,12 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
       ) : (
         <div className="game-side">
           <div className="quiet">
-            {panel === 'moves' ? (
+            <ThinkingTiles active={waiting !== null} tone="light" top={34} size={5} />
+            {waiting ? (
+              <p className="opening-line waiting" role="status">
+                {waiting}
+              </p>
+            ) : panel === 'moves' ? (
               <div className="movelist">
                 {state.history.length === 0 && <span className="muted">No moves yet.</span>}
                 {state.history.map((m, i) => (

@@ -20,6 +20,7 @@ import type { ExplainMoveOutput, HintOutput } from '../ai/prompts';
 import { useCoachDeps } from '../settings';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
+import { ThinkingCard } from './thinking/ThinkingTiles';
 import { SpeakButton } from './SpeakButton';
 import {
   REPLAY_MOVES,
@@ -398,6 +399,7 @@ export function ReplayView({
                 </button>
               )}
             </div>
+            <ThinkingCard active={busy} />
           </>
         )}
 
@@ -417,6 +419,7 @@ export function ReplayView({
             </button>
           </div>
         )}
+        {phase === 'move' && <ThinkingCard active={busy} />}
         {phase === 'move' && hintStep >= 2 && <p className="muted small">{hintStep === 2 ? 'The piece to move is marked in gold.' : 'The green arrow shows the move.'}</p>}
 
         {hintRes && phase === 'move' && (
@@ -557,6 +560,7 @@ function Finish({
           )}
         </div>
       </div>
+      <ThinkingCard active={busy} />
       {first && (
         <p className="small">
           The move that changes the game is <strong>{first.san}</strong>. {result.attempts > 1 ? `Replays of this moment: ${result.attempts}.` : ''}

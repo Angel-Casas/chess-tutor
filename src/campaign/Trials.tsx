@@ -12,6 +12,7 @@ import { StoryBoard } from './StoryBoard';
 import { actOf, type Chapter, type Trial } from './story';
 import { duelOutcome, replayFrom, sameSan, sealsFor } from './progress';
 import { narrate } from './narrator';
+import { ThinkingCard } from '../ui/thinking/ThinkingTiles';
 
 export interface TrialResult {
   seals: number;
@@ -66,10 +67,10 @@ function AskNarrator({ chapter, fen, answerSan, question, onAsk }: { chapter: Ch
           <span className="story-whisper-name">{n.name}</span>
           {shown}
         </blockquote>
+      ) : busy ? (
+        <ThinkingCard active label={`${n.name} is thinking…`} />
       ) : (
-        <button onClick={() => void ask()} disabled={busy}>
-          {busy ? `${n.name} is thinking…` : `Ask ${n.name}`}
-        </button>
+        <button onClick={() => void ask()}>Ask {n.name}</button>
       )}
     </div>
   );

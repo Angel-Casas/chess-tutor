@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useCoachDeps } from '../../settings';
 import { fallbackLetter, letterKey, writeLetter, type CoachLetter, type LetterInput } from '../../growth/letter';
 import { SpeakButton } from '../SpeakButton';
+import { ThinkingCard } from '../thinking/ThinkingTiles';
 
 /**
  * "A note from your coach": written by the AI from your growth numbers, once a week.
@@ -75,6 +76,7 @@ export function CoachNote({ input, weekStart, sample }: { input: LetterInput; we
               : `Written by ${deps.model} from your numbers only.`}
         </span>
       </div>
+      <ThinkingCard active={busy} label="Your coach is writing…" />
       {error && source === 'fallback' && <p className="note err">{error}</p>}
     </div>
   );

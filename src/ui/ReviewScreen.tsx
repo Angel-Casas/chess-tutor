@@ -14,6 +14,7 @@ import { BoardArrows } from './BoardArrows';
 import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
+import { ThinkingCard } from './thinking/ThinkingTiles';
 import { OPENINGS } from '../game/openings';
 import { SpeakButton } from './SpeakButton';
 import { firstDeviation, moveLabel, type RepLine } from '../repertoire/repertoire';
@@ -158,6 +159,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
           <button onClick={onOpening} disabled={busy !== null}>
             {busy === 'opening' ? 'Thinking…' : 'Explain this opening'}
           </button>
+          <ThinkingCard active={busy === 'opening'} />
           {opening && (
             <div className="explanation">
               <SpeakButton
@@ -216,6 +218,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
                 {busy === 'lessons' ? 'Thinking…' : lessons ? 'Refresh' : 'Get lessons'}
               </button>
             </div>
+            <ThinkingCard active={busy === 'lessons'} />
             {lessons && (
               <>
                 <SpeakButton
@@ -301,6 +304,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
                   </button>
                 )}
               </div>
+              <ThinkingCard active={busy === 'why'} />
               {why && (
                 <>
                   <Explanation e={why.value} />

@@ -38,7 +38,8 @@ export const ARROW = {
 };
 
 const C = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-const SHAPES: Record<string, [string, string]> = {
+/** Piece silhouettes: [body, detail lines]. Also cut into tiles by the thinking animation. */
+export const SHAPES: Record<string, [string, string]> = {
   P: [C(50, 34, 13) + 'M37 84L41 56Q50 49 59 56L63 84ZM28 84H72V92H28Z', ''],
   R: ['M30 92H70V84H64L61 44H67V20H59V28H54V20H46V28H41V20H33V44H39L36 84H30Z', 'M40 52H60'],
   B: ['M50 12C63 25 69 40 62 56L66 84H72V92H28V84H34L38 56C31 40 37 25 50 12Z', 'M56 26L44 44'],
