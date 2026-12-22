@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { ARROW, BOARD, HL } from './theme';
 import { Chess } from 'chess.js';
 import { db } from '../db/db';
 import { syncPuzzles } from '../drills/sync';
-import { isCommonIdea, duePuzzles, gradeFor, judgeAnswer, matches, schedule, kindOf, DAY, type Grade, type Puzzle, type PuzzleFilter, type PuzzleKind } from '../drills/srs';
+import { duePuzzles, gradeFor, judgeAnswer, matches, schedule, kindOf, DAY, type Grade, type Puzzle, type PuzzleFilter, type PuzzleKind } from '../drills/srs';
 import { IDEA_HINT, IDEA_LABEL, type IdeaKind } from '../drills/ideas';
 import { TAG_LABEL, type WeaknessTag } from '../coach/types';
 import { VERDICT_LABEL } from '../coach/classify';
 import { getEngine } from '../engine/engine';
 import { COACH_DEPTH } from '../coach/analyze';
 import { scoreToCp, formatEval } from '../engine/uci';
-import { tryMove, uciToSan } from '../game/chessUtil';
-import { maiaStatus } from '../maia/maia';
-import { scoreIdeaPuzzles } from '../maia/score';
+import { tryMove } from '../game/chessUtil';
 import { explainMove, hint, type CoachResult } from '../ai/coach';
 import type { ExplainMoveOutput, HintOutput } from '../ai/prompts';
 import { useCoachDeps, useSettings } from '../settings';
@@ -33,15 +31,19 @@ function fmtDue(ms: number) {
   return `in ${Math.round(ms / DAY)} day(s)`;
 }
 
-export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; onTagChange: (t: WeaknessTag | null) => void }) {
+const TITLE: Record<PuzzleKind, string> = { set: 'Set for your level', mistake: 'From your mistakes', idea: 'Moves people miss' };
+const ABOUT: Record<PuzzleKind, string> = {
+  set: 'One move wins in each position.',
+  mistake: 'Positions where you went wrong in your own games.',
+  idea: 'Positions from your games where the best move is one humans rarely find: a sacrifice, a quiet move, a retreat.',
+};
+
+export function DrillsScreen({ kind: mode, tag: firstTag }: { kind: PuzzleKind; tag: WeaknessTag | null }) {
   const deps = useCoachDeps();
-  const [mode, setMode] = useState<PuzzleKind>('mistake');
+  const [tag, setTag] = useState<WeaknessTag | null>(firstTag);
   const [idea, setIdea] = useState<IdeaKind | null>(null);
-  useEffect(() => {
-    if (tag) setMode('mistake');
-  }, [tag]);
   const filter: PuzzleFilter = useMemo(
-    () => (mode === 'mistake' ? { kind: 'mistake', tag: tag ?? undefined } : { kind: 'idea', idea: idea ?? undefined }),
+    () => (mode === 'mistake' ? { kind: mode, tag: tag ?? undefined } : mode === 'idea' ? { kind: mode, idea: idea ?? undefined } : { kind: mode }),
     [mode, tag, idea],
   );
   const [all, setAll] = useState<Puzzle[] | null>(null);
@@ -77,37 +79,14 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
     [filter],
   );
 
+  const { settings } = useSettings();
+  const skill = settings.playerSkill ?? 'regular';
   useEffect(() => {
-    void syncPuzzles().then((list) => {
+    void syncPuzzles(skill).then((list) => {
       setAll(list);
       pick(list);
     });
-  }, [pick]);
-
-  // Rank engine ideas by how rarely players at your rating find them (Maia), when Maia is on this device.
-  const { settings } = useSettings();
-  const [ranking, setRanking] = useState(false);
-  const rankedFor = useRef<number | null>(null);
-  useEffect(() => {
-    if (!all || rankedFor.current === settings.playerRating) return;
-    rankedFor.current = settings.playerRating;
-    void (async () => {
-      if ((await maiaStatus()) !== 'downloaded') return;
-      setRanking(true);
-      try {
-        const updated = await scoreIdeaPuzzles(all, settings.playerRating);
-        if (updated.length) {
-          const byId = new Map(updated.map((p) => [p.id, p]));
-          setAll((list) => list?.map((p) => byId.get(p.id) ?? p) ?? list);
-          setCurrent((c) => (c ? (byId.get(c.id) ?? c) : c));
-        }
-      } catch {
-        // Maia failed to load: ideas stay unranked.
-      } finally {
-        setRanking(false);
-      }
-    })();
-  }, [all, settings.playerRating]);
+  }, [pick, skill]);
 
   const grade = useCallback(
     async (g: Grade) => {
@@ -237,7 +216,7 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
     if (!current || (phase !== 'solved' && phase !== 'revealed')) return extra;
     const b = current.move.bestUci;
     const out = [{ startSquare: b.slice(0, 2), endSquare: b.slice(2, 4), color: ARROW.best }];
-    if (phase === 'revealed') {
+    if (phase === 'revealed' && current.move.uci !== b) {
       const u = current.move.uci;
       out.push({ startSquare: u.slice(0, 2), endSquare: u.slice(2, 4), color: ARROW.played });
     }
@@ -251,23 +230,14 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
   const dueCount = duePuzzles(all, now, filter).length;
   const ideasPresent = [...new Set(all.flatMap((p) => p.ideas ?? []))];
   const nextDue = scoped.length ? Math.min(...scoped.map((p) => p.due)) : null;
-  const commonCount = all.filter((p) => isCommonIdea(p) && matches(p, { ...filter, includeCommon: true })).length;
   const tagsPresent = [...new Set(all.filter((p) => kindOf(p) === 'mistake').flatMap((p) => p.tags))];
 
   return (
     <div className="screen">
-      <h2>Drills</h2>
       <div className="row space">
-        <div className="segmented">
-          <button className={mode === 'mistake' ? 'primary' : ''} onClick={() => setMode('mistake')}>
-            My mistakes
-          </button>
-          <button className={mode === 'idea' ? 'primary' : ''} onClick={() => setMode('idea')}>
-            Engine ideas
-          </button>
-        </div>
+        <h2>{TITLE[mode]}</h2>
         {mode === 'mistake' ? (
-          <select className="select" value={tag ?? ''} onChange={(e) => onTagChange((e.target.value || null) as WeaknessTag | null)}>
+          <select className="select" value={tag ?? ''} onChange={(e) => setTag((e.target.value || null) as WeaknessTag | null)}>
             <option value="">All types</option>
             {tagsPresent.map((t) => (
               <option key={t} value={t}>
@@ -275,7 +245,7 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
               </option>
             ))}
           </select>
-        ) : (
+        ) : mode === 'idea' ? (
           <select className="select" value={idea ?? ''} onChange={(e) => setIdea((e.target.value || null) as IdeaKind | null)}>
             <option value="">All ideas</option>
             {ideasPresent.map((k) => (
@@ -284,21 +254,16 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
               </option>
             ))}
           </select>
-        )}
+        ) : null}
       </div>
       <p className="muted small">
-        {mode === 'mistake'
-          ? 'Positions where you went wrong in your own games.'
-          : "Positions from your games where the engine's move is one humans rarely find: a sacrifice, a quiet move, a retreat."}{' '}
-        {dueCount} due now · {scoped.length} total
-        {mode === 'idea' && ranking && ' · ranking with Maia…'}
-        {mode === 'idea' && commonCount > 0 && ` · ${commonCount} left out (most ~${settings.playerRating} players find them)`}
+        {ABOUT[mode]} {dueCount} due now · {scoped.length} total
         {solvedCount > 0 && ` · ${solvedCount} solved this session`}
       </p>
 
       {scoped.length === 0 && (
         <p>
-          {mode === 'mistake'
+          {mode !== 'idea'
             ? 'No puzzles yet. Every mistake or blunder in a finished game becomes a puzzle here.'
             : 'No engine ideas yet. Play or import more games: positions where the engine found a hidden move you missed show up here.'}
         </p>
@@ -319,11 +284,7 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
               {sideToMove === 'w' ? 'White' : 'Black'} to move: {kindOf(current) === 'idea' ? "find the engine's idea" : 'find the best move'}
             </strong>
             <span className="muted">
-              {kindOf(current) === 'idea'
-                ? current.human
-                  ? `Maia: ~${pct(current.human.p)} of ${current.human.elo} players find it`
-                  : 'Most humans miss this one'
-                : current.tags.map((t) => TAG_LABEL[t]).join(', ')}
+              {kindOf(current) === 'idea' ? 'Most people miss this one' : current.tags.map((t) => TAG_LABEL[t]).join(', ')}
             </span>
           </div>
           <div className="board-wrap">
@@ -366,18 +327,17 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
                 <span className="badge v-best">Correct</span>{' '}
                 {lastTry.uci === current.move.bestUci ? `${lastTry.san} is the engine's move.` : `${lastTry.san} works too (engine's top move: ${current.move.bestSan}).`}
                 {current.ideas?.length ? <IdeaTags kinds={current.ideas} /> : null}
-                <HumanNote p={current} />
                 <p className="muted">
-                  In the game you played {current.move.san} ({VERDICT_LABEL[current.move.verdict].toLowerCase()},{' '}
-                  {formatEval(current.move.evalBeforeWhite)} → {formatEval(current.move.evalAfterWhite)}). Line: {current.move.bestLineSan.join(' ')}
+                  {mode !== 'set' &&
+                    `In the game you played ${current.move.san} (${VERDICT_LABEL[current.move.verdict].toLowerCase()}, ${formatEval(current.move.evalBeforeWhite)} → ${formatEval(current.move.evalAfterWhite)}). `}
+                  Line: {current.move.bestLineSan.join(' ')}
                 </p>
               </div>
             )}
             {phase === 'revealed' && (
               <div>
                 {current.ideas?.length ? <IdeaTags kinds={current.ideas} /> : null}
-                <span className="badge v-blunder">Solution</span> {current.move.bestSan} (green). In the game you played {current.move.san} (red).
-                <HumanNote p={current} />
+                <span className="badge v-blunder">Solution</span> {current.move.bestSan} (green).{mode !== 'set' && ` In the game you played ${current.move.san} (red).`}
                 <p className="muted">Line: {current.move.bestLineSan.join(' ')}. This puzzle comes back in 10 minutes.</p>
               </div>
             )}
@@ -421,20 +381,6 @@ export function DrillsScreen({ tag, onTagChange }: { tag: WeaknessTag | null; on
         </>
       )}
     </div>
-  );
-}
-
-const pct = (p: number) => (p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`);
-
-/** Maia's view of an engine idea: what a player at the rating would usually play instead. */
-function HumanNote({ p }: { p: Puzzle }) {
-  if (!p.human) return null;
-  const top = p.human.topUci === p.move.bestUci ? null : uciToSan(p.move.fenBefore, p.human.topUci);
-  return (
-    <p className="small muted">
-      Maia estimates about {pct(p.human.p)} of ~{p.human.elo} players find {p.move.bestSan}.
-      {top ? ` Most would play ${top}.` : ''}
-    </p>
   );
 }
 

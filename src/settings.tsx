@@ -6,6 +6,8 @@ import { createProvider } from './ai/factory';
 import { explanationCache } from './db/db';
 import type { CoachDeps } from './ai/coach';
 import { speak } from './voice/voice';
+import { SKILLS, type SkillId } from './coach/lesson';
+import type { OpponentId } from './opponents/opponents';
 
 export interface Settings {
   /** NanoGPT key. Stored only in this browser's IndexedDB. */
@@ -14,9 +16,13 @@ export interface Settings {
   modelPrice?: string;
   providerKind: 'nanogpt' | 'mock';
   level: PlayerLevel;
-  skill: number;
-  useElo: boolean;
-  elo: number;
+  /** Asked on the first open; null until answered. Sets `level`, the first opponent and when the coach stops the game. */
+  playerSkill: SkillId | null;
+  /** Opponent chosen in Play. */
+  opponentId: OpponentId;
+  side: 'w' | 'b' | 'random';
+  /** Let the coach stop the game after a serious mistake. */
+  coachStops: boolean;
   lichessUser?: string;
   chesscomUser?: string;
   importSource?: 'lichess' | 'chesscom';
@@ -26,11 +32,6 @@ export interface Settings {
   voiceInput: boolean;
   voiceRate: number;
   voiceName: string;
-  /** Opponent in Play: Stockfish at a strength, or Maia (human-like) at a rating. */
-  opponent: 'stockfish' | 'maia';
-  maiaElo: number;
-  /** The player's approximate rating: Maia's opponent input and the "humans find this" estimates. */
-  playerRating: number;
   /** Draw the engine's top moves as arrows on every board. */
   showIdeas: boolean;
 }
@@ -40,18 +41,23 @@ export const DEFAULT_SETTINGS: Settings = {
   model: DEFAULT_MODEL,
   providerKind: 'nanogpt',
   level: 'intermediate',
-  skill: 5,
-  useElo: false,
-  elo: 1500,
+  playerSkill: null,
+  opponentId: 'otto',
+  side: 'w',
+  coachStops: true,
   speakMoves: false,
   voiceInput: false,
   voiceRate: 1,
   voiceName: '',
-  opponent: 'stockfish',
-  maiaElo: 1500,
-  playerRating: 1500,
   showIdeas: false,
 };
+
+/** What answering "How well do you play?" sets. */
+export function skillPatch(id: SkillId): Partial<Settings> {
+  const s = SKILLS.find((x) => x.id === id)!;
+  const opponent: Record<SkillId, OpponentId> = { apprentice: 'pip', amateur: 'otto', regular: 'rafa', expert: 'selma', grandmaster: 'engine' };
+  return { playerSkill: id, level: s.level, opponentId: opponent[id] };
+}
 
 interface Ctx {
   settings: Settings;

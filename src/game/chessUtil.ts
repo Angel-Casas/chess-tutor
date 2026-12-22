@@ -90,3 +90,17 @@ export function detectPhase(fen: string, ply: number): Phase {
 export function sideToMove(fen: string): Color {
   return (fen.split(' ')[1] as Color) ?? 'w';
 }
+
+/** Plays a SAN line and returns the Move objects, stopping at the first illegal one. */
+export function playSanLine(fen: string, sans: string[]): Move[] {
+  const c = new Chess(fen);
+  const out: Move[] = [];
+  for (const san of sans) {
+    try {
+      out.push(c.move(san));
+    } catch {
+      break;
+    }
+  }
+  return out;
+}

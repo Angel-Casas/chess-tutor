@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decode, eloCategory, encodeFen, MAIA_MOVES, mirrorUci, sampleMove, BOARD_SIZE } from '../src/maia/encode';
-import { BOOK_PLIES, bookMoves, pickBookMove } from '../src/maia/book';
+import { BOOK_PLIES, bookMoves, pickBookMove } from '../src/game/book';
 import refs from './fixtures/maia2-reference.json';
 
 type Ref = { fen: string; elo: number; eloCategory: number; boardOnes: number[]; legal: number[]; top: [string, number][]; win: number };

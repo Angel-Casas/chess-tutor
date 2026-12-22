@@ -3,7 +3,7 @@
  * AI narrator. Finishing a chapter earns seals and a keepsake, opens the next chapter, and can add the chapter's
  * opening to the player's repertoire.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
 import { useCoachDeps } from '../settings';
 import { SpeakButton } from '../ui/SpeakButton';
@@ -31,7 +31,7 @@ function useProgress() {
   return [p, save] as const;
 }
 
-export function CampaignScreen() {
+export function CampaignScreen({ act = null }: { act?: string | null }) {
   const [progress, save] = useProgress();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -50,7 +50,7 @@ export function CampaignScreen() {
         onNext={(id) => setOpen(id)}
       />
     );
-  return <JourneyMap progress={progress} onOpen={setOpen} />;
+  return <JourneyMap progress={progress} act={act} onOpen={setOpen} />;
 }
 
 // ---- Map ----------------------------------------------------------------------------------------
@@ -77,7 +77,13 @@ function Seals({ n, max = 3, animate = false }: { n: number; max?: number; anima
   );
 }
 
-function JourneyMap({ progress, onOpen }: { progress: CampaignProgress; onOpen: (id: string) => void }) {
+function JourneyMap({ progress, act: startAt, onOpen }: { progress: CampaignProgress; act: string | null; onOpen: (id: string) => void }) {
+  const start = useRef<HTMLElement>(null);
+  // After the screen's own jump to the top.
+  useEffect(() => {
+    const t = window.setTimeout(() => start.current?.scrollIntoView({ block: 'start' }));
+    return () => window.clearTimeout(t);
+  }, []);
   const next = nextChapter(progress);
   const done = CHAPTERS.filter((c) => progress.chapters[c.id]).length;
   const seals = totalSeals(progress);
@@ -111,7 +117,7 @@ function JourneyMap({ progress, onOpen }: { progress: CampaignProgress; onOpen: 
       </header>
 
       {ACTS.map((act) => (
-        <section key={act.id} className="story-act">
+        <section key={act.id} ref={act.id === startAt ? start : undefined} className="story-act">
           <div className="story-act-head">
             <span className="story-numeral">{act.numeral}</span>
             <div>
@@ -248,7 +254,7 @@ function ChapterView({
   return (
     <div className="screen story chapter">
       <div className="row space story-chapter-top">
-        <button onClick={onExit}>Journey</button>
+        <button onClick={onExit}>All chapters</button>
         <span className="muted small">
           Act {act.numeral} · Chapter {chapter.number} of {CHAPTERS.length}
         </span>
@@ -366,7 +372,7 @@ function AddToRepertoire({ chapter }: { chapter: Chapter }) {
       ? { ...replaced, name, moves: t.moves, due: Math.min(replaced.due, now) }
       : newLine(`rep_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`, t.side, name, t.moves, now, []);
     await db.repertoire.put(line);
-    setMsg(`Added to your ${t.side === 'w' ? 'White' : 'Black'} repertoire. It will come up in Openings training.`);
+    setMsg(`Added to your ${t.side === 'w' ? 'White' : 'Black'} repertoire. You can train it under Learn, Openings.`);
   };
   return (
     <div className="story-unlock">

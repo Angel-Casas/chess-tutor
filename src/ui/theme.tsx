@@ -22,6 +22,8 @@ export const HL = {
   lastTo: { background: 'oklch(0.78 0.11 80 / 0.62)' } as CSSProperties,
   selected: { background: 'oklch(0.42 0.09 155 / 0.45)' } as CSSProperties,
   target: { background: 'radial-gradient(circle, oklch(0.25 0.03 50 / 0.42) 20%, transparent 22%)' } as CSSProperties,
+  /** Outlined by the coach: the piece or square the step is about. */
+  hot: { boxShadow: 'inset 0 0 0 3px oklch(0.48 0.16 25)' } as CSSProperties,
   mark: { background: 'oklch(0.78 0.11 80 / 0.5)' } as CSSProperties,
 };
 export const ARROW = {
@@ -60,6 +62,15 @@ function piece(color: 'w' | 'b', type: string) {
 
 const PIECES: NonNullable<ChessboardOptions['pieces']> = {};
 for (const c of ['w', 'b'] as const) for (const t of Object.keys(SHAPES)) PIECES[c + t] = piece(c, t);
+
+/** A piece on its own, for opponents, levels and lists. */
+export function PieceIcon({ color, type }: { color: 'w' | 'b'; type: 'P' | 'N' | 'B' | 'R' | 'Q' | 'K' }) {
+  return (
+    <span className="disc" aria-hidden="true">
+      {piece(color, type)()}
+    </span>
+  );
+}
 
 const notation: CSSProperties = { fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: '12px', fontWeight: 600 };
 

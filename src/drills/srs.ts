@@ -8,7 +8,8 @@ import { findEngineIdea, type IdeaKind } from './ideas';
 
 export type Grade = 'again' | 'hard' | 'good';
 
-export type PuzzleKind = 'mistake' | 'idea';
+/** 'set' puzzles come with the app, matched to the player's level. */
+export type PuzzleKind = 'mistake' | 'idea' | 'set';
 
 /** Spaced-repetition state shared by puzzles and repertoire lines. */
 export interface SrsCard {

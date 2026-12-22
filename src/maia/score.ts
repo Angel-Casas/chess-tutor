@@ -4,7 +4,7 @@
  */
 import { db } from '../db/db';
 import { kindOf, type Puzzle } from '../drills/srs';
-import { BOOK_PLIES } from './book';
+import { BOOK_PLIES } from '../game/book';
 import { getMaia } from './maia';
 
 const BATCH = 16;

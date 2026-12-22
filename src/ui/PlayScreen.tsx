@@ -1,61 +1,132 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Chessboard } from 'react-chessboard';
-import { BOARD, HL } from './theme';
 import type { Color } from 'chess.js';
-import { useGame, opponentLabel, type HumanOpponent } from '../game/useGame';
-import { MaiaDownload, useMaiaStatus } from './MaiaDownload';
-import { useSettings, useSpeak } from '../settings';
+import { BOARD, HL, PieceIcon } from './theme';
+import { useGame } from '../game/useGame';
+import { OPPONENTS, opponentById, ratingText } from '../opponents/opponents';
+import { useCoachDeps, useSettings, useSpeak, type Settings } from '../settings';
 import { VoiceBar } from './VoiceBar';
 import { engineMoveSpeech, verdictSpeech } from '../voice/speech';
 import { repeatLast, stopSpeaking } from '../voice/voice';
 import type { VoiceCommand } from '../voice/listen';
-import { CoachPanel } from './CoachPanel';
 import { getEngine } from '../engine/engine';
 import { COACH_DEPTH, toWhite } from '../coach/analyze';
+import { VERDICT_LABEL } from '../coach/classify';
+import { buildLesson, explanationSteps, paginate, shouldStop, type LessonStep } from '../coach/lesson';
+import type { MoveAnalysis } from '../coach/types';
 import { scoreToCp } from '../engine/uci';
 import { pvToSan, detectPhase } from '../game/chessUtil';
-import type { HintContext } from '../ai/coach';
+import { explainMove, hint, type HintContext } from '../ai/coach';
 import { identifyOpening } from '../game/openings';
 import { BoardArrows } from './BoardArrows';
-import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';
+import { ideaArrows, useIdeas } from './Ideas';
+import { CoachStop, useLessonBoard } from './CoachStop';
+import { ScreenHead } from './ScreenHead';
+import { Icon } from './icons';
 
-export function PlayScreen({ onReview }: { onReview: (gameId: string) => void }) {
+interface Lesson {
+  analysis: MoveAnalysis;
+  steps: LessonStep[];
+  index: number;
+  explained: boolean;
+  note?: string | null;
+}
+
+interface Props {
+  onReview: (gameId: string) => void;
+  onSettings: () => void;
+  /** Tells the shell to hide the tabs while a game is on screen. */
+  onPlaying: (playing: boolean) => void;
+}
+
+export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   const { settings, update } = useSettings();
-  const strength = useMemo(
-    () => ({ skill: settings.skill, elo: settings.useElo ? settings.elo : undefined }),
-    [settings.skill, settings.useElo, settings.elo],
-  );
-  const maia = useMaiaStatus();
-  const useMaia = settings.opponent === 'maia';
-  const human: HumanOpponent | null = useMemo(
-    () => (useMaia ? { elo: settings.maiaElo, playerElo: settings.playerRating } : null),
-    [useMaia, settings.maiaElo, settings.playerRating],
-  );
-  const game = useGame(strength, human);
+  const deps = useCoachDeps();
+  const skill = settings.playerSkill ?? 'regular';
+  const stopOn = useCallback((a: MoveAnalysis) => settings.coachStops && shouldStop(a, skill), [settings.coachStops, skill]);
+  const pick = opponentById(settings.opponentId);
+  const game = useGame(pick, stopOn);
   const { state } = game;
+  const [inGame, setInGame] = useState(false);
   const [orientation, setOrientation] = useState<Color>('w');
   const [selected, setSelected] = useState<string | null>(null);
-  const [showNew, setShowNew] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [resigning, setResigning] = useState(false);
+  const [panel, setPanel] = useState<'moves' | null>(null);
+  const [hints, setHints] = useState<{ fen: string; pages: string[]; index: number } | null>(null);
+  const [asking, setAsking] = useState<'hint' | 'why' | null>(null);
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const speak = useSpeak();
 
-  const myTurn = state.status === 'playing' && !state.engineThinking && game.chess.current.turn() === state.playerColor;
+  useEffect(() => onPlaying(inGame), [inGame, onPlaying]);
 
+  const open = state.history.length > 0 && state.status === 'playing';
+  const myTurn = state.status === 'playing' && !state.stopped && !state.engineThinking && !state.coachThinking && game.chess.current.turn() === state.playerColor;
+
+  // ---- The coach's lesson ---------------------------------------------------------------
+  const openLesson = useCallback((a: MoveAnalysis) => {
+    setMenu(false);
+    setPanel(null);
+    setLesson({ analysis: a, steps: buildLesson(a), index: 0, explained: false });
+  }, []);
+  useEffect(() => {
+    if (state.stopped && state.lastAnalysis) openLesson(state.lastAnalysis);
+  }, [state.stopped, state.lastAnalysis, openLesson]);
+  const step = lesson ? lesson.steps[lesson.index]! : null;
+  const lessonBoard = useLessonBoard(step);
+
+  const spokenStep = useRef<LessonStep | null>(null);
+  useEffect(() => {
+    if (!step || step === spokenStep.current) return;
+    spokenStep.current = step;
+    if (settings.speakMoves) speak(step.text);
+  }, [step, settings.speakMoves, speak]);
+
+  const leaveLesson = () => {
+    setLesson(null);
+    if (state.stopped) game.resume();
+  };
+  const takeBack = () => {
+    stopSpeaking();
+    setLesson(null);
+    setHints(null);
+    setSelected(null);
+    game.undo();
+  };
+  const onWhy = async (l: Lesson) => {
+    setAsking('why');
+    try {
+      const r = await explainMove(deps, l.analysis);
+      const note = r.source === 'fallback' ? (deps.aiReady ? 'The AI coach can’t be reached right now.' : 'Add an AI key in Settings for explanations in words.') : null;
+      const extra = r.source === 'fallback' ? [] : explanationSteps(l.analysis, r.value);
+      setLesson((cur) => (cur?.analysis === l.analysis ? { ...cur, steps: [...cur.steps, ...extra], index: extra.length ? cur.steps.length : cur.index, explained: true, note } : cur));
+    } finally {
+      setAsking(null);
+    }
+  };
+
+  // ---- Moves ----------------------------------------------------------------------------
   const tryMove = useCallback(
     (from: string, to: string, promotion?: string) => {
       const ok = game.playerMove(from, to, promotion);
       setSelected(null);
+      if (ok) {
+        setHints(null);
+        setMenu(false);
+        setLesson(null);
+      }
       return ok;
     },
     [game],
   );
 
   const onSquareClick = ({ square, piece }: { square: string; piece: { pieceType: string } | null }) => {
-    if (!myTurn) return;
+    if (!myTurn || lesson) return;
     if (selected && game.legalTargets(selected).includes(square)) {
       tryMove(selected, square);
       return;
     }
-    if (piece && piece.pieceType[0] === state.playerColor) setSelected(square);
-    else setSelected(null);
+    setSelected(piece && piece.pieceType[0] === state.playerColor ? square : null);
   };
 
   const squareStyles = useMemo(() => {
@@ -67,9 +138,7 @@ export function PlayScreen({ onReview }: { onReview: (gameId: string) => void })
     }
     if (selected) {
       styles[selected] = HL.selected;
-      for (const t of game.legalTargets(selected)) {
-        styles[t] = HL.target;
-      }
+      for (const t of game.legalTargets(selected)) styles[t] = HL.target;
     }
     return styles;
   }, [state.history, selected, game]);
@@ -91,30 +160,62 @@ export function PlayScreen({ onReview }: { onReview: (gameId: string) => void })
     };
   }, [game, myTurn, state.fen, state.history.length]);
 
-  const exportPgn = () => {
+  const onHint = async (aloud = settings.speakMoves) => {
+    setAsking('hint');
+    setPanel(null);
+    try {
+      const ctx = await getHintContext();
+      if (!ctx) {
+        if (aloud) speak('Hints are for your turn.');
+        return;
+      }
+      const r = await hint(deps, ctx);
+      setHints({ fen: ctx.fen, pages: paginate(r.value.hint, 130), index: 0 });
+      if (aloud) speak(`Hint: ${r.value.hint}`);
+    } finally {
+      setAsking(null);
+    }
+  };
+
+  const sharePgn = () => {
+    setMenu(false);
     const pgn = game.pgn();
-    const blob = new Blob([pgn], { type: 'application/x-chess-pgn' });
-    const url = URL.createObjectURL(blob);
+    const file = new File([pgn], `chess-tutor-${new Date().toISOString().slice(0, 10)}.pgn`, { type: 'application/x-chess-pgn' });
+    if (navigator.canShare?.({ files: [file] })) {
+      void navigator.share({ files: [file] }).catch(() => undefined);
+      return;
+    }
+    const url = URL.createObjectURL(file);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chess-tutor-${new Date().toISOString().slice(0, 10)}.pgn`;
+    a.download = file.name;
     a.click();
     URL.revokeObjectURL(url);
     void navigator.clipboard?.writeText(pgn).catch(() => undefined);
   };
 
-  // ---- Voice coaching -------------------------------------------------------------------
-  const speak = useSpeak();
-  const [voiceRequest, setVoiceRequest] = useState<{ command: 'hint' | 'why'; n: number } | null>(null);
+  const start = (id = pick.id, side: Settings['side'] = settings.side) => {
+    const color: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
+    setLesson(null);
+    setHints(null);
+    setSelected(null);
+    setPanel(null);
+    setMenu(false);
+    setOrientation(color);
+    game.newGame(color, opponentById(id));
+    setInGame(true);
+  };
 
-  // Announce the engine's verdict on each of your moves, then the engine's reply (queued in order).
+  // ---- Voice coaching -------------------------------------------------------------------
+  // Announce the engine's verdict on each of your moves, then the opponent's reply (queued in order).
   const spokenAnalysis = useRef(state.lastAnalysis);
   useEffect(() => {
     const a = state.lastAnalysis;
     if (a === spokenAnalysis.current) return;
     spokenAnalysis.current = a;
-    if (settings.speakMoves && a) speak(verdictSpeech(a), true);
-  }, [state.lastAnalysis, settings.speakMoves, speak]);
+    // When the game stops, the lesson speaks for itself.
+    if (settings.speakMoves && a && !stopOn(a)) speak(verdictSpeech(a), true);
+  }, [state.lastAnalysis, settings.speakMoves, speak, stopOn]);
 
   const spokenPlies = useRef(state.history.length);
   useEffect(() => {
@@ -135,175 +236,239 @@ export function PlayScreen({ onReview }: { onReview: (gameId: string) => void })
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const onVoiceCommand = useCallback(
-    (c: VoiceCommand) => {
-      if (c === 'hint' || c === 'why') setVoiceRequest((r) => ({ command: c, n: (r?.n ?? 0) + 1 }));
-      else if (c === 'undo') {
-        game.undo();
-        speak('Move taken back.');
-      } else if (c === 'flip') setOrientation((o) => (o === 'w' ? 'b' : 'w'));
-      else repeatLast({ rate: settings.voiceRate, voiceName: settings.voiceName });
-    },
-    [game, speak, settings.voiceRate, settings.voiceName],
-  );
+  const onVoiceCommand = (c: VoiceCommand) => {
+    if (c === 'hint') void onHint(true);
+    else if (c === 'why') {
+      if (state.lastAnalysis) openLesson(state.lastAnalysis);
+      else speak('Make a move first, then ask why.');
+    } else if (c === 'undo') {
+      takeBack();
+      speak('Move taken back.');
+    } else if (c === 'flip') setOrientation((o) => (o === 'w' ? 'b' : 'w'));
+    else repeatLast({ rate: settings.voiceRate, voiceName: settings.voiceName });
+  };
 
   const opening = useMemo(() => identifyOpening(state.history.map((m) => m.san)), [state.history]);
-  const ideas = useIdeas(myTurn ? state.fen : null, settings.showIdeas);
+  const ideas = useIdeas(myTurn && inGame ? state.fen : null, settings.showIdeas);
   const arrows = useMemo(() => ideaArrows(state.fen, ideas), [state.fen, ideas]);
 
+  // ---- Choosing an opponent ---------------------------------------------------------------
+  if (!inGame) {
+    return (
+      <div className="screen">
+        <ScreenHead title="Play" onSettings={onSettings} />
+        {open && (
+          <button className="resume" onClick={() => setInGame(true)}>
+            <PieceIcon color="b" type={state.opponent.piece} />
+            <span className="grow">
+              <strong>Back to your game</strong>
+              <span className="muted">
+                {state.opponent.name}, move {Math.floor(state.history.length / 2) + 1}
+              </span>
+            </span>
+            <Icon name="next" />
+          </button>
+        )}
+        <div className="opponent-hero">
+          <PieceIcon color="b" type={pick.piece} />
+          <div>
+            <h3>{pick.name}</h3>
+            <span className="rating">{ratingText(pick)}</span>
+            <p>{pick.line}</p>
+          </div>
+          <button onClick={() => start()}>{open ? `New game against ${pick.name}` : `Play ${pick.name}`}</button>
+        </div>
+        <div className="segmented" role="group" aria-label="Your colour">
+          {(
+            [
+              ['w', 'White'],
+              ['b', 'Black'],
+              ['random', 'Random'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={settings.side === id ? 'primary' : ''} aria-pressed={settings.side === id} onClick={() => void update({ side: id })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <ul className="pick-list opponents">
+          {OPPONENTS.map((o) => (
+            <li key={o.id}>
+              <button
+                aria-pressed={o.id === pick.id}
+                onClick={() => {
+                  void update({ opponentId: o.id });
+                  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                }}
+              >
+                <PieceIcon color="b" type={o.piece} />
+                <span className="grow">
+                  <strong>{o.name}</strong>
+                  <span className="muted">{o.line}</span>
+                </span>
+                <span className="rating">{ratingText(o)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="note">Ratings are estimates from test games between computers. Go one step up or down if a game feels wrong.</p>
+      </div>
+    );
+  }
+
+  // ---- The game ---------------------------------------------------------------------------
+  const last = state.lastAnalysis;
+  const hintPage = hints && hints.fen === state.fen ? hints : null;
+  const over = state.status === 'over';
+  const turnText = state.stopped ? 'Paused' : lesson ? 'Coach’s board' : over ? 'Finished' : state.engineThinking ? 'Thinking…' : state.coachThinking ? 'One moment…' : 'Your move';
+
   return (
-    <div className="screen play">
-      <div className="status-bar">
-        <span>
-          You: {state.playerColor === 'w' ? 'White' : 'Black'} vs {opponentLabel(strength, human)}
-        </span>
-        <span className="muted">
-          {state.engineThinking ? 'Engine thinking…' : state.status === 'over' ? state.resultText : myTurn ? 'Your move' : ''}
+    <div className={`game${lesson ? ' stopped' : ''}`}>
+      <div className="game-top">
+        <button className="icon-btn" aria-label="Leave the board" onClick={() => setInGame(false)}>
+          <Icon name="back" />
+        </button>
+        <strong>{state.opponent.name}</strong>
+        <span className="muted">{ratingText(state.opponent)}</span>
+        <span className="turn" aria-live="polite">
+          {turnText}
         </span>
       </div>
-      {game.opponentNote && <div className="opponent-note">{game.opponentNote}</div>}
-      {opening && (
-        <div className="opening-line muted">
-          {opening.eco} · {opening.name}
-        </div>
-      )}
       <div className="board-wrap">
         <Chessboard
           options={{
             ...BOARD,
             id: 'play',
-            position: state.fen,
+            position: lessonBoard?.fen ?? state.fen,
             boardOrientation: orientation === 'w' ? 'white' : 'black',
-            onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? tryMove(sourceSquare, targetSquare) : false),
-            canDragPiece: ({ piece }) => myTurn && piece.pieceType[0] === state.playerColor,
+            onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare && !lesson ? tryMove(sourceSquare, targetSquare) : false),
+            canDragPiece: ({ piece }) => myTurn && !lesson && piece.pieceType[0] === state.playerColor,
             onSquareClick,
-            squareStyles,
-            animationDurationInMs: 150,
+            squareStyles: lessonBoard?.squares ?? squareStyles,
+            animationDurationInMs: lesson ? 300 : 150,
           }}
         />
-        <BoardArrows arrows={arrows} orientation={orientation === 'w' ? 'white' : 'black'} />
+        <BoardArrows arrows={lessonBoard?.arrows ?? arrows} orientation={orientation === 'w' ? 'white' : 'black'} />
       </div>
 
-      <div className="ideas-bar">
-        <IdeasToggle />
-        {settings.showIdeas && myTurn ? <IdeasLine list={ideas} /> : settings.showIdeas ? <span className="muted small">Ideas show on your move.</span> : null}
-      </div>
-
-      {state.status === 'over' && (
-        <div className="card result">
-          <strong>{state.resultText}</strong>
-          <div className="row">
-            {state.savedGameId && <button onClick={() => onReview(state.savedGameId!)}>Review game</button>}
-            <button onClick={() => setShowNew(true)}>New game</button>
+      {lesson ? (
+        <CoachStop
+          steps={lesson.steps}
+          index={lesson.index}
+          onIndex={(index) => setLesson({ ...lesson, index })}
+          onWhy={lesson.explained ? null : () => void onWhy(lesson)}
+          asking={asking === 'why'}
+          note={lesson.index === lesson.steps.length - 1 ? lesson.note : null}
+          onTakeBack={takeBack}
+          onLeave={leaveLesson}
+          leaveLabel={state.stopped ? 'Play on' : 'Back to game'}
+        />
+      ) : (
+        <div className="game-side">
+          <div className="quiet">
+            {panel === 'moves' ? (
+              <div className="movelist">
+                {state.history.length === 0 && <span className="muted">No moves yet.</span>}
+                {state.history.map((m, i) => (
+                  <span key={i} className={state.analyses[i] ? `mv v-${state.analyses[i]!.verdict}` : 'mv'}>
+                    {i % 2 === 0 && <span className="num">{i / 2 + 1}.</span>}
+                    {m.san}
+                  </span>
+                ))}
+              </div>
+            ) : over ? (
+              <div className="game-over">
+                <h3>{state.resultText}</h3>
+                <div className="row">
+                  {state.savedGameId && (
+                    <button className="primary" onClick={() => onReview(state.savedGameId!)}>
+                      Review the game
+                    </button>
+                  )}
+                  <button onClick={() => start(state.opponent.id)}>Play again</button>
+                </div>
+              </div>
+            ) : hintPage ? (
+              <button className="hint-line" onClick={() => setHints(hintPage.index + 1 < hintPage.pages.length ? { ...hintPage, index: hintPage.index + 1 } : null)}>
+                <span>{hintPage.pages[hintPage.index]}</span>
+                {hintPage.index + 1 < hintPage.pages.length && <Icon name="next" />}
+              </button>
+            ) : last && last.verdict !== 'best' && last.verdict !== 'good' ? (
+              <button className="last-verdict" onClick={() => openLesson(last)}>
+                <span className={`badge v-${last.verdict}`}>{VERDICT_LABEL[last.verdict]}</span>
+                <span className="coach-move">{last.san}</span>
+                <span className="show">
+                  Show me <Icon name="next" size={18} />
+                </span>
+              </button>
+            ) : (
+              <p className="opening-line">{opening ? opening.name : 'The coach speaks up when something goes wrong.'}</p>
+            )}
+            {settings.voiceInput && !over && panel !== 'moves' && <VoiceBar fen={state.fen} canMove={myTurn} onMove={tryMove} onCommand={onVoiceCommand} />}
           </div>
-        </div>
-      )}
-
-      {settings.voiceInput && state.status === 'playing' && (
-        <VoiceBar fen={state.fen} canMove={myTurn} onMove={tryMove} onCommand={onVoiceCommand} />
-      )}
-
-      <CoachPanel
-        fen={state.fen}
-        analysis={state.lastAnalysis}
-        thinking={state.coachThinking}
-        getHintContext={getHintContext}
-        canHint={myTurn}
-        voiceRequest={voiceRequest}
-      />
-
-
-      <div className="controls">
-        <button onClick={game.undo} disabled={state.history.length === 0}>
-          Undo
-        </button>
-        <button onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}>Flip</button>
-        <button onClick={exportPgn} disabled={state.history.length === 0}>
-          PGN
-        </button>
-        <button onClick={() => void game.resign()} disabled={state.status !== 'playing' || state.history.length === 0}>
-          Resign
-        </button>
-        <button onClick={() => setShowNew((v) => !v)}>New</button>
-      </div>
-
-      {showNew && (
-        <div className="card">
-          <div className="segmented">
-            <button className={!useMaia ? 'primary' : ''} onClick={() => void update({ opponent: 'stockfish' })}>
-              Stockfish
+          <div className="dock">
+            <button onClick={takeBack} disabled={state.history.length === 0 || (state.playerColor === 'b' && state.history.length === 1)}>
+              <Icon name="undo" /> Take back
             </button>
-            <button className={useMaia ? 'primary' : ''} onClick={() => void update({ opponent: 'maia' })}>
-              Maia (human-like)
+            <button onClick={() => void onHint()} disabled={!myTurn || asking === 'hint'}>
+              <Icon name="hint" /> {asking === 'hint' ? '…' : 'Hint'}
+            </button>
+            <button
+              aria-expanded={menu}
+              onClick={() => {
+                setMenu((v) => !v);
+                setResigning(false);
+              }}
+            >
+              <Icon name="more" /> More
             </button>
           </div>
-          {useMaia ? (
-            <>
-              <p className="note">
-                Maia is trained on millions of human games and plays the moves a player of that rating would, mistakes included. The coach still grades
-                every move with Stockfish.
-              </p>
-              <label className="field">
-                <span>Maia plays like: {settings.maiaElo >= 2000 ? '2000+' : `~${settings.maiaElo}`}</span>
-                <input type="range" min={1100} max={2000} step={100} value={settings.maiaElo} onChange={(e) => void update({ maiaElo: Number(e.target.value) })} />
-              </label>
-              <label className="field">
-                <span>Your rating: ~{settings.playerRating}</span>
-                <input type="range" min={800} max={2400} step={50} value={settings.playerRating} onChange={(e) => void update({ playerRating: Number(e.target.value) })} />
-              </label>
-              <MaiaDownload status={maia.status} onChange={maia.refresh} compact />
-            </>
-          ) : (
-            <>
-              <label className="field">
-                <span>Engine strength: {settings.useElo ? `Elo ${settings.elo}` : `Skill ${settings.skill} / 20`}</span>
-                {settings.useElo ? (
-                  <input type="range" min={1320} max={3190} step={10} value={settings.elo} onChange={(e) => void update({ elo: Number(e.target.value) })} />
-                ) : (
-                  <input type="range" min={0} max={20} value={settings.skill} onChange={(e) => void update({ skill: Number(e.target.value) })} />
-                )}
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={settings.useElo} onChange={(e) => void update({ useElo: e.target.checked })} /> Limit by Elo instead
-                of skill level
-              </label>
-            </>
+          {menu && (
+            <div className="game-menu">
+              <button
+                onClick={() => {
+                  setPanel((p) => (p ? null : 'moves'));
+                  setMenu(false);
+                }}
+              >
+                <Icon name="list" /> {panel ? 'Hide moves' : 'Moves so far'}
+              </button>
+              <button
+                onClick={() => {
+                  setOrientation((o) => (o === 'w' ? 'b' : 'w'));
+                  setMenu(false);
+                }}
+              >
+                <Icon name="flip" /> Flip board
+              </button>
+              <button
+                onClick={() => {
+                  void update({ showIdeas: !settings.showIdeas });
+                  setMenu(false);
+                }}
+              >
+                <Icon name="ideas" /> {settings.showIdeas ? 'Hide best moves' : 'Show best moves'}
+              </button>
+              <button onClick={sharePgn} disabled={state.history.length === 0}>
+                <Icon name="share" /> Share game
+              </button>
+              <button
+                disabled={over || state.history.length === 0}
+                onClick={() => {
+                  if (!resigning) {
+                    setResigning(true);
+                    return;
+                  }
+                  setMenu(false);
+                  void game.resign();
+                }}
+              >
+                <Icon name="flag" /> {resigning ? 'Tap again to resign' : 'Resign'}
+              </button>
+            </div>
           )}
-          <div className="row">
-            <button
-              className="primary"
-              disabled={useMaia && maia.status !== 'downloaded'}
-              onClick={() => {
-                game.newGame('w');
-                setOrientation('w');
-                setShowNew(false);
-              }}
-            >
-              Play White
-            </button>
-            <button
-              className="primary"
-              disabled={useMaia && maia.status !== 'downloaded'}
-              onClick={() => {
-                game.newGame('b');
-                setOrientation('b');
-                setShowNew(false);
-              }}
-            >
-              Play Black
-            </button>
-          </div>
         </div>
       )}
-
-      <div className="movelist">
-        {state.history.map((m, i) => (
-          <span key={i} className={state.analyses[i] ? `mv v-${state.analyses[i]!.verdict}` : 'mv'}>
-            {i % 2 === 0 && <span className="num">{i / 2 + 1}.</span>}
-            {m.san}
-          </span>
-        ))}
-      </div>
     </div>
   );
 }

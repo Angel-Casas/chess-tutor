@@ -54,10 +54,10 @@ function movesText(moves: string[], from = 0) {
     .join(' ');
 }
 
-export function RepertoireScreen() {
+export function RepertoireScreen({ start = 'list' }: { start?: 'list' | 'learn' | 'build' }) {
   const [lines, setLines] = useState<RepLine[] | null>(null);
   const [color, setColor] = useState<Color>('w');
-  const [view, setView] = useState<View>({ kind: 'list' });
+  const [view, setView] = useState<View>({ kind: start });
 
   const reload = useCallback(async () => setLines(await db.repertoire.toArray()), []);
   useEffect(() => {
@@ -202,7 +202,7 @@ export function RepertoireScreen() {
 
 // ---- Shared board ------------------------------------------------------------------------
 
-function MoveBoard({
+export function MoveBoard({
   id,
   fen,
   orientation,
@@ -275,7 +275,7 @@ function MoveBoard({
   );
 }
 
-const lastMoveSquares = (moves: string[]) => {
+export const lastMoveSquares = (moves: string[]) => {
   if (!moves.length) return [];
   const r = replay(moves.slice(0, -1));
   if (!r.ok) return [];
@@ -283,7 +283,7 @@ const lastMoveSquares = (moves: string[]) => {
   return m ? [m.from, m.to] : [];
 };
 
-const sanArrow = (fen: string, san: string, color: string) => {
+export const sanArrow = (fen: string, san: string, color: string) => {
   const m = tryMove(fen, san);
   return m ? [{ startSquare: m.from, endSquare: m.to, color }] : [];
 };

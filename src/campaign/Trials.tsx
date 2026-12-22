@@ -5,7 +5,8 @@ import { useCoachDeps, useSettings } from '../settings';
 import { ARROW } from '../ui/theme';
 import { tryMove } from '../game/chessUtil';
 import { describeSan } from '../repertoire/learn';
-import { getEngine, type PlayStrength } from '../engine/engine';
+import { getEngine } from '../engine/engine';
+import { chooseMove, opponentById } from '../opponents/opponents';
 import { SpeakButton } from '../ui/SpeakButton';
 import { StoryBoard } from './StoryBoard';
 import { actOf, type Chapter, type Trial } from './story';
@@ -374,7 +375,8 @@ export function DuelTrialView({ chapter, trial, onComplete }: { chapter: Chapter
   const over = !!outcome || !!failed;
   const yourTurn = !over && game.turn() === trial.side && !thinking;
 
-  const strength: PlayStrength = trial.strength === 'full' ? { skill: 20 } : settings.useElo ? { skill: settings.skill, elo: settings.elo } : { skill: settings.skill };
+  // Either full strength, or whichever opponent the player has picked in Play.
+  const rival = opponentById(trial.strength === 'full' ? 'engine' : settings.opponentId);
 
   // The engine answers.
   useEffect(() => {
@@ -382,8 +384,7 @@ export function DuelTrialView({ chapter, trial, onComplete }: { chapter: Chapter
     let live = true;
     setThinking(true);
     const t = window.setTimeout(() => {
-      getEngine()
-        .playMove(fen, strength)
+      chooseMove(getEngine(), fen, moves, { ...rival, book: 0 })
         .then((uci) => {
           if (!live) return;
           const m = uci ? tryMove(fen, uci) : null;
@@ -397,7 +398,7 @@ export function DuelTrialView({ chapter, trial, onComplete }: { chapter: Chapter
       live = false;
       window.clearTimeout(t);
     };
-    // strength comes from settings and only matters for the next move; fen identifies the position.
+    // rival comes from settings and only matters for the next move; fen identifies the position.
   }, [fen, over, attempt]);
 
   // Goal checks.

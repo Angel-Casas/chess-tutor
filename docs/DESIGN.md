@@ -42,6 +42,18 @@ play ──► analyze ──► find weaknesses ──► targeted drills ─�
 ### Later
 cloud sync. See §7.
 
+### Three tabs (2026-12-22)
+The app was cut from eight tabs to three. This section wins where older ones differ.
+
+- **First open**: one question, Apprentice to Grandmaster (`playerSkill`). It sets the suggested opponent, the coach's language, the size of a mistake that stops the game (`STOP_AT`) and the bundled puzzle set.
+- **Play**: ten opponents (`src/opponents`), each Stockfish at a small depth choosing among its candidate moves with a temperature and a style bonus. Ratings are measured engine against engine, so they are estimates. Tabs are hidden while a game is on screen, and the game screen never scrolls.
+- **Coach**: silent while you play well. A serious mistake stops the game before the opponent answers, and short steps (`src/coach/lesson.ts`) play out the consequence on the board. The AI is called only by "Explain it in words" and Hint. Mistakes you take back become puzzles.
+- **Progress**: the last game's turning point, accuracy trend, costliest weaknesses, games, import. Growth is one tap further.
+- **Learn**: puzzles (own mistakes, set for your level, moves people miss), traps, openings (the repertoire trainer) and stories (the campaign).
+- **Settings**: a button in the corner of each tab.
+- **Not linked any more**: Maia and the Panel. Their code is still in the repository.
+- **Planned homes**: The Adjournment in Play, The Other Chair in Progress.
+
 ## 3. Architecture
 
 ```

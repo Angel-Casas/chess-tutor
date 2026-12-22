@@ -1,27 +1,19 @@
 import { useEffect, useState } from 'react';
 import { SettingsProvider, useSettings } from './settings';
 import { PlayScreen } from './ui/PlayScreen';
-import { ReviewScreen } from './ui/ReviewScreen';
-import { GrowthScreen } from './ui/GrowthScreen';
+import { ProgressScreen, type ProgressView } from './ui/ProgressScreen';
+import { LearnScreen, type LearnView } from './ui/LearnScreen';
 import { SettingsScreen } from './ui/SettingsScreen';
-import { DrillsScreen } from './ui/DrillsScreen';
-import { RepertoireScreen } from './ui/RepertoireScreen';
-import { CampaignScreen } from './campaign/CampaignScreen';
-import { PanelScreen } from './ui/PanelScreen';
-import type { WeaknessTag } from './coach/types';
-import { Crest, Icon, type IconName } from './ui/icons';
+import { LevelScreen } from './ui/LevelScreen';
+import { BackBar } from './ui/ScreenHead';
+import { Icon, type IconName } from './ui/icons';
 
-type Tab = 'play' | 'journey' | 'review' | 'drills' | 'openings' | 'profile' | 'settings' | 'panel';
+type Tab = 'play' | 'progress' | 'learn';
 
 const TABS: readonly (readonly [Tab, string, IconName])[] = [
   ['play', 'Play', 'play'],
-  ['journey', 'Journey', 'journey'],
-  ['review', 'Review', 'review'],
-  ['drills', 'Drills', 'drills'],
-  ['openings', 'Openings', 'openings'],
-  ['panel', 'Panel', 'panel'],
-  ['profile', 'Growth', 'growth'],
-  ['settings', 'Settings', 'settings'],
+  ['progress', 'Progress', 'progress'],
+  ['learn', 'Learn', 'openings'],
 ];
 
 function useOnline() {
@@ -40,57 +32,78 @@ function useOnline() {
 }
 
 function Shell() {
-  const { loaded } = useSettings();
+  const { loaded, settings } = useSettings();
   const [tab, setTab] = useState<Tab>('play');
-  const [reviewId, setReviewId] = useState<string | null>(null);
-  const [drillTag, setDrillTag] = useState<WeaknessTag | null>(null);
+  const [progress, setProgress] = useState<ProgressView>({ kind: 'home' });
+  const [learn, setLearn] = useState<LearnView>({ kind: 'home' });
+  const [inSettings, setInSettings] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const online = useOnline();
 
   if (!loaded) return <div className="screen">Loading…</div>;
+  if (!settings.playerSkill) return <LevelScreen />;
+
+  const openSettings = () => {
+    setInSettings(true);
+    window.scrollTo({ top: 0 });
+  };
+  const board = tab === 'play' && playing && !inSettings;
+  const go = (id: Tab) => {
+    // Tapping a tab always leads to its first screen.
+    setInSettings(false);
+    setTab(id);
+    if (id === 'progress') setProgress({ kind: 'home' });
+    if (id === 'learn') setLearn({ kind: 'home' });
+    window.scrollTo({ top: 0 });
+  };
 
   return (
-    <div className="app">
-      <header className="masthead">
-        <Crest />
-        <div>
-          <div className="masthead-title">Chess Tutor</div>
-          <div className="masthead-sub">{TABS.find(([id]) => id === tab)?.[1]}</div>
-        </div>
-      </header>
-      {!online && <div className="offline">Offline: play and engine analysis work; AI explanations need a connection.</div>}
+    <div className={`app${board ? ' playing' : ''}`}>
+      {!online && !board && <div className="offline">Offline: everything works except the AI coach’s explanations in words.</div>}
       <main>
+        {inSettings && (
+          <>
+            <BackBar label="Back" onBack={() => setInSettings(false)} />
+            <SettingsScreen />
+          </>
+        )}
         {/* Play stays mounted so a game in progress survives tab switches. */}
-        <div hidden={tab !== 'play'}>
+        <div hidden={inSettings || tab !== 'play'}>
           <PlayScreen
+            onSettings={openSettings}
+            onPlaying={setPlaying}
             onReview={(id) => {
-              setReviewId(id);
-              setTab('review');
+              setProgress({ kind: 'game', id });
+              setTab('progress');
             }}
           />
         </div>
-        {tab === 'journey' && <CampaignScreen />}
-        {tab === 'review' && <ReviewScreen gameId={reviewId} onSelect={setReviewId} />}
-        {tab === 'drills' && <DrillsScreen tag={drillTag} onTagChange={setDrillTag} />}
-        {tab === 'openings' && <RepertoireScreen />}
-        {tab === 'panel' && <PanelScreen />}
-        {tab === 'profile' && (
-          <GrowthScreen
-            onDrill={(t) => {
-              setDrillTag(t);
-              setTab('drills');
-            }}
-          />
-        )}
-        {tab === 'settings' && <SettingsScreen />}
+        <div hidden={inSettings}>
+          {tab === 'progress' && (
+            <ProgressScreen
+              view={progress}
+              onView={setProgress}
+              onSettings={openSettings}
+              onPlay={() => go('play')}
+              onDrill={(tag) => {
+                setLearn({ kind: 'puzzles', set: 'mistake', tag });
+                setTab('learn');
+              }}
+            />
+          )}
+          {tab === 'learn' && <LearnScreen view={learn} onView={setLearn} onSettings={openSettings} />}
+        </div>
       </main>
-      <nav className="tabs">
-        {TABS.map(([id, label, icon]) => (
-          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
-            <Icon name={icon} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      {!board && (
+        <nav className="tabs">
+          {TABS.map(([id, label, icon]) => (
+            <button key={id} className={tab === id && !inSettings ? 'active' : ''} onClick={() => go(id)} aria-current={tab === id && !inSettings ? 'page' : undefined}>
+              <Icon name={icon} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

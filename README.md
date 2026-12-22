@@ -1,6 +1,6 @@
 # Chess Tutor (PWA)
 
-Play against Stockfish, get every move graded by the engine, ask an LLM *why*, review games and track your recurring weaknesses. See [docs/DESIGN.md](docs/DESIGN.md).
+Three tabs. **Play** ten opponents of different strength while a coach stops the game when you slip and shows on the board what goes wrong. **Progress** reviews your games and finds what costs you points. **Learn** has puzzles, traps, openings and stories. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Run
 
@@ -18,9 +18,15 @@ npm run preview  # serve dist/ to try install + offline
 
 https://angel-casas.github.io/chess-tutor/ (every push to `main` is tested and deployed by `.github/workflows/deploy.yml`)
 
-## Maia (human-like opponent)
+## Opponents and puzzles
 
-`public/maia/maia2-rapid.onnx` (42.5 MB) is Maia-2 rapid (CSSLab, MIT) exported to ONNX. It is not precached; players download it once from Settings or Play. To regenerate it from the official weights:
+The opponents (`src/opponents/opponents.ts`) are Stockfish with a limited search, some looseness and a taste of their own. Their ratings come from matches run with `scripts/rate-opponents.ts`. The bundled puzzles (`src/data/puzzles.json`) come from test games between engines, built with `scripts/make-puzzles.ts` and `scripts/merge-puzzles.mjs`. Each script explains how to run it.
+
+## Maia (not used by the app at the moment)
+
+The Maia opponent is no longer offered in Play or Settings; its code and model are still in the repository.
+
+`public/maia/maia2-rapid.onnx` (42.5 MB) is Maia-2 rapid (CSSLab, MIT) exported to ONNX. It is not precached. To regenerate it from the official weights:
 
 ```bash
 python3.10 -m venv .venv-maia && .venv-maia/bin/pip install "maia2==0.11.0" onnx onnxscript onnxruntime
@@ -36,6 +42,8 @@ Settings → paste a NanoGPT key → Test key → Load models → pick one. The 
 - `src/engine/` Stockfish Web Worker client + UCI parsing
 - `src/coach/` move classification, mistake tagging, game review, weakness profile
 - `src/ai/` provider interface (`provider.ts`), NanoGPT + mock providers, prompts, validation
+- `src/opponents/` the ten opponents
+- `src/traps/` opening traps
 - `src/game/` chess helpers, openings (bundled ECO subset in `src/data/eco.json`), game hook
 - `src/db/` Dexie (IndexedDB) schema
 - `src/ui/` screens

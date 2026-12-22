@@ -1,10 +1,8 @@
 /**
- * Opening moves for the human-like opponent. Maia-2 was trained without the first 10 plies of
- * each game (first_n_moves: 10 in its config), so its early-opening choices are not human-like.
- * Until then the bot follows the bundled ECO openings, weighting each continuation by how many
- * named lines use it. Pure and unit-tested.
+ * Opening moves for the computer opponents: they follow the bundled ECO openings, weighting each
+ * continuation by how many named lines use it. Pure and unit-tested.
  */
-import { OPENINGS } from '../game/openings';
+import { OPENINGS } from './openings';
 
 export const BOOK_PLIES = 10;
 
@@ -23,8 +21,8 @@ export function bookMoves(historySan: string[]): { san: string; weight: number }
   return [...counts].map(([san, weight]) => ({ san, weight })).sort((a, b) => b.weight - a.weight);
 }
 
-export function pickBookMove(historySan: string[], rand: () => number = Math.random): string | null {
-  if (historySan.length >= BOOK_PLIES) return null;
+export function pickBookMove(historySan: string[], rand: () => number = Math.random, maxPlies = BOOK_PLIES): string | null {
+  if (historySan.length >= maxPlies) return null;
   const list = bookMoves(historySan);
   if (!list.length) return null;
   const total = list.reduce((a, m) => a + m.weight, 0);

@@ -69,7 +69,7 @@ export function GrowthScreen({ onDrill }: { onDrill: (tag: WeaknessTag | null) =
             Every week you play adds a ring to your tree. Its width shows how much you played, its colour how accurately. Under it you will see what has
             really changed in your chess, where on the board you go wrong, and the honours you have earned.
           </p>
-          <p className="muted small">Play a game in Play, or import your games in Review. Once the engine has checked them, your growth appears here.</p>
+          <p className="muted small">Play a game in Play, or bring in your games under Progress. Once the engine has checked them, your growth appears here.</p>
           <button className="primary" onClick={() => setSample(true)}>
             See an example
           </button>

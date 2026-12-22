@@ -15,70 +15,15 @@ import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
 import { OPENINGS } from '../game/openings';
-import { ImportCard } from './ImportCard';
 import { SpeakButton } from './SpeakButton';
 import { firstDeviation, moveLabel, type RepLine } from '../repertoire/repertoire';
 import { ReplayView } from './ReplayView';
-import { ReplayHub, TurningPointCard, starText, useReplayResults } from './ReplayEntry';
+import { TurningPointCard, starText, useReplayResults } from './ReplayEntry';
 import { replayable } from '../replay/replay';
 import { replayId } from '../replay/store';
 
-export function ReviewScreen({ gameId, onSelect }: { gameId: string | null; onSelect: (id: string | null) => void }) {
-  const [games, setGames] = useState<GameRecord[]>([]);
-  const [analyzed, setAnalyzed] = useState<Set<string>>(new Set());
-  // Open a game straight into a "Second chance" replay at this ply.
-  const [replayAt, setReplayAt] = useState<number | null>(null);
-  const reload = useCallback(() => {
-    void db.games.orderBy('createdAt').reverse().toArray().then(setGames);
-    void db.analyses.toCollection().primaryKeys().then((k) => setAnalyzed(new Set(k as string[])));
-  }, []);
-  useEffect(() => {
-    reload();
-  }, [gameId, reload]);
-
-  if (gameId)
-    return (
-      <GameReviewView
-        gameId={gameId}
-        replayAt={replayAt}
-        onBack={() => {
-          setReplayAt(null);
-          onSelect(null);
-        }}
-      />
-    );
-
-  return (
-    <div className="screen">
-      <h2>Your games</h2>
-      <ReplayHub
-        onOpen={(id, ply) => {
-          setReplayAt(ply);
-          onSelect(id);
-        }}
-      />
-      <ImportCard onChange={reload} />
-      {games.length === 0 && <p className="muted">Finished games appear here. Play one or import some!</p>}
-      <ul className="list">
-        {games.map((g) => (
-          <li key={g.id}>
-            <button className="list-item" onClick={() => onSelect(g.id)}>
-              <span>
-                {new Date(g.createdAt).toLocaleDateString()} · {g.playerColor === 'w' ? 'White' : 'Black'} vs {g.engineLevel}
-              </span>
-              <span className="muted">
-                {g.result} · {g.opening?.name ?? 'Unknown opening'} · {Math.ceil(g.sanMoves.length / 2)} moves
-                {!analyzed.has(g.id) && ' · not analyzed yet'}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function GameReviewView({ gameId, replayAt, onBack }: { gameId: string; replayAt?: number | null; onBack: () => void }) {
+/** One game's review, opened from Progress. */
+export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () => void }) {
   const deps = useCoachDeps();
   const [game, setGame] = useState<GameRecord | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisRecord | null>(null);
@@ -92,7 +37,6 @@ function GameReviewView({ gameId, replayAt, onBack }: { gameId: string; replayAt
   const [busy, setBusy] = useState<string | null>(null);
   const [rep, setRep] = useState<RepLine[]>([]);
   const [replay, setReplay] = useState<MoveAnalysis | null>(null);
-  const [openedAt, setOpenedAt] = useState(false); // the replay asked for by `replayAt` has been shown
   const replays = useReplayResults(gameId, replay);
 
   useEffect(() => {
@@ -130,21 +74,17 @@ function GameReviewView({ gameId, replayAt, onBack }: { gameId: string; replayAt
 
   // "Second chance": replay a turning point against the engine.
   const canReplay = analysis ? replayable(analysis.moves) : [];
-  const replayMove = replay ?? (replayAt != null && !openedAt && analysis ? (canReplay.find((m) => m.ply === replayAt) ?? null) : null);
-  if (analysis && replayMove) {
-    const nextMove = canReplay.find((m) => m.ply > replayMove.ply) ?? null;
+  if (analysis && replay) {
+    const nextMove = canReplay.find((m) => m.ply > replay.ply) ?? null;
     return (
       <ReplayView
-        key={replayMove.ply}
+        key={replay.ply}
         game={game}
         analysis={analysis}
-        start={replayMove}
+        start={replay}
         next={nextMove}
         onNext={() => setReplay(nextMove)}
-        onExit={() => {
-          setReplay(null);
-          setOpenedAt(true);
-        }}
+        onExit={() => setReplay(null)}
       />
     );
   }
@@ -192,7 +132,7 @@ function GameReviewView({ gameId, replayAt, onBack }: { gameId: string; replayAt
   return (
     <div className="screen">
       <div className="row space">
-        <button onClick={onBack}>← Games</button>
+        <button onClick={onBack}>← Progress</button>
         <button onClick={() => void run()} disabled={progress !== null}>
           Re-analyze
         </button>
@@ -387,7 +327,7 @@ function RepertoireCheck({ game, lines }: { game: GameRecord; lines: RepLine[] }
       warn = true;
       break;
     case 'opponent':
-      text = `Your opponent left your preparation with ${moveLabel(d.ply, d.played)}. You have lines for ${d.covered.join(', ')}. Worth adding a line for ${d.played} in Openings.`;
+      text = `Your opponent left your preparation with ${moveLabel(d.ply, d.played)}. You have lines for ${d.covered.join(', ')}. Worth adding a line for ${d.played} under Learn, Openings.`;
       break;
     case 'end_of_prep':
       text = `You followed your repertoire through move ${Math.ceil(d.ply / 2)}, to the end of your preparation.`;

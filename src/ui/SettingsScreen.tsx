@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useSettings, useSpeak } from '../settings';
+import { skillPatch, useSettings, useSpeak } from '../settings';
 import { createProvider } from '../ai/factory';
 import type { ModelInfo } from '../ai/provider';
-import type { PlayerLevel } from '../ai/prompts';
 import { db } from '../db/db';
 import { recognitionSupported, ttsSupported, useVoices } from '../voice/voice';
-import { MaiaDownload, useMaiaStatus } from './MaiaDownload';
+import { SKILLS } from '../coach/lesson';
 import { AboutCard } from './AboutCard';
 import { Icon } from './icons';
 
@@ -22,7 +21,6 @@ export function SettingsScreen() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const voices = useVoices();
-  const maia = useMaiaStatus();
   const speak = useSpeak();
 
   const saveKey = async () => {
@@ -76,6 +74,27 @@ export function SettingsScreen() {
   return (
     <div className="screen">
       <h2>Settings</h2>
+
+      <div className="card">
+        <h3>Your level</h3>
+        <p className="muted">Sets your suggested opponent, your puzzles, and how the coach talks to you.</p>
+        <select
+          className="select"
+          aria-label="Your level"
+          value={settings.playerSkill ?? 'regular'}
+          onChange={(e) => void update(skillPatch(e.target.value as (typeof SKILLS)[number]['id']))}
+        >
+          {SKILLS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={settings.coachStops} onChange={(e) => void update({ coachStops: e.target.checked })} /> Stop the game when I make a
+          serious mistake
+        </label>
+      </div>
 
       <div className="card">
         <h3>AI coach (NanoGPT)</h3>
@@ -147,18 +166,6 @@ export function SettingsScreen() {
       </div>
 
       <div className="card">
-        <h3>Your level</h3>
-        <p className="muted">Changes how explanations are written.</p>
-        <div className="row">
-          {(['beginner', 'intermediate', 'advanced'] as PlayerLevel[]).map((l) => (
-            <button key={l} className={settings.level === l ? 'primary' : ''} onClick={() => void update({ level: l })}>
-              {l[0]!.toUpperCase() + l.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="card">
         <h3>Voice coaching</h3>
         {!ttsSupported() ? (
           <p className="muted small">This browser can't speak text.</p>
@@ -207,29 +214,6 @@ export function SettingsScreen() {
             </p>
           </>
         )}
-      </div>
-
-      <div className="card">
-        <h3>Human-like opponent (Maia)</h3>
-        <p className="muted small">
-          Maia-2 predicts the moves real players make at a given rating. It powers the human-like opponent in Play and ranks your engine-idea drills by
-          how rarely players at your rating find them. Stockfish still grades every move.
-        </p>
-        <label className="field">
-          <span>Your rating: ~{settings.playerRating}</span>
-          <input type="range" min={800} max={2400} step={50} value={settings.playerRating} onChange={(e) => void update({ playerRating: Number(e.target.value) })} />
-        </label>
-        <MaiaDownload status={maia.status} onChange={maia.refresh} />
-        <p className="note">
-          Maia-2 by the University of Toronto CSSLab, run with Microsoft ONNX Runtime Web. Both MIT licensed:{' '}
-          <a href={`${import.meta.env.BASE_URL}maia/LICENSE-maia2.txt`} target="_blank" rel="noreferrer">
-            Maia-2 licence
-          </a>{' '}
-          ·{' '}
-          <a href={`${import.meta.env.BASE_URL}ort/LICENSE-onnxruntime.txt`} target="_blank" rel="noreferrer">
-            ONNX Runtime licence
-          </a>
-        </p>
       </div>
 
       <div className="card">
