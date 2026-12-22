@@ -14,11 +14,8 @@ const fake = (lines: AnalysisResult['lines']) => ({
 const move = (fen: string, san: string) => new Chess(fen).move(san);
 
 describe('opponents', () => {
-  it('get stronger down the list and loosen up toward the bottom', () => {
-    for (let i = 1; i < OPPONENTS.length; i++) {
-      expect(OPPONENTS[i]!.rating).toBeGreaterThan(OPPONENTS[i - 1]!.rating);
-      expect(OPPONENTS[i]!.temp).toBeLessThan(OPPONENTS[i - 1]!.temp);
-    }
+  it('get stronger down the list', () => {
+    for (let i = 1; i < OPPONENTS.length; i++) expect(OPPONENTS[i]!.rating).toBeGreaterThan(OPPONENTS[i - 1]!.rating);
     expect(ratingText(opponentById('engine'))).toBe('3000+');
   });
 

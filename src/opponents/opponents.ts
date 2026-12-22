@@ -31,15 +31,15 @@ export interface Opponent {
 }
 
 export const OPPONENTS: readonly Opponent[] = [
-  { id: 'pip', name: 'Pip', rating: 250, line: 'Moves fast and forgets to look back', piece: 'P', style: 'none', depth: 2, width: 40, temp: 290, book: 2 },
-  { id: 'juno', name: 'Juno', rating: 500, line: 'Grabs every pawn in sight', piece: 'P', style: 'pawns', depth: 3, width: 40, temp: 230, book: 2 },
-  { id: 'otto', name: 'Otto', rating: 750, line: 'Brings the queen out far too early', piece: 'N', style: 'queen', depth: 4, width: 30, temp: 165, book: 3 },
+  { id: 'pip', name: 'Pip', rating: 250, line: 'Moves fast and forgets to look back', piece: 'P', style: 'none', depth: 2, width: 40, temp: 236, book: 2 },
+  { id: 'juno', name: 'Juno', rating: 500, line: 'Grabs every pawn in sight', piece: 'P', style: 'pawns', depth: 3, width: 40, temp: 194, book: 2 },
+  { id: 'otto', name: 'Otto', rating: 750, line: 'Brings the queen out far too early', piece: 'N', style: 'queen', depth: 4, width: 30, temp: 144, book: 3 },
   { id: 'mabel', name: 'Mabel', rating: 1000, line: 'Sets traps and hopes you bite', piece: 'N', style: 'traps', depth: 5, width: 24, temp: 128, book: 4 },
   { id: 'rafa', name: 'Rafa', rating: 1250, line: 'Attacks whether it works or not', piece: 'B', style: 'attack', depth: 6, width: 20, temp: 105, book: 6 },
   { id: 'ingrid', name: 'Ingrid', rating: 1500, line: 'Trades everything and waits for the endgame', piece: 'B', style: 'trades', depth: 7, width: 14, temp: 78, book: 6 },
   { id: 'teodor', name: 'Teodor', rating: 1800, line: 'Knows the openings by heart', piece: 'R', style: 'none', depth: 8, width: 10, temp: 72, book: 20 },
   { id: 'selma', name: 'Selma', rating: 2100, line: 'Gives up pieces for an attack', piece: 'R', style: 'sacrifice', depth: 9, width: 8, temp: 64, book: 8 },
-  { id: 'viktor', name: 'Viktor', rating: 2400, line: 'Squeezes the smallest advantage', piece: 'Q', style: 'quiet', depth: 10, width: 6, temp: 10, book: 10 },
+  { id: 'viktor', name: 'Viktor', rating: 2400, line: 'Squeezes the smallest advantage', piece: 'Q', style: 'quiet', depth: 10, width: 6, temp: 62, book: 10 },
   { id: 'engine', name: 'The Engine', rating: 3000, line: 'No mercy, no mistakes', piece: 'K', style: 'none', depth: 16, width: 1, temp: 0, book: 0 },
 ];
 
