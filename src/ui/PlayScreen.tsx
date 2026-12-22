@@ -23,7 +23,8 @@ import { ideaArrows, useIdeas } from './Ideas';
 import { CoachStop, useLessonBoard } from './CoachStop';
 import { ScreenHead } from './ScreenHead';
 import { Icon } from './icons';
-import { ThinkingTiles, useLasting } from './thinking/ThinkingTiles';
+import { useDark } from '../appearance';
+import { CoachFigure, useLasting } from './thinking/CoachFigure';
 
 interface Lesson {
   analysis: MoveAnalysis;
@@ -253,8 +254,10 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   const ideas = useIdeas(myTurn && inGame ? state.fen : null, settings.showIdeas);
   const arrows = useMemo(() => ideaArrows(state.fen, ideas), [state.fen, ideas]);
 
+  const dark = useDark();
+
   // ---- Waiting ------------------------------------------------------------------------------
-  // Tiles fill the quiet space under the board, unless there is something to read there.
+  // The coach is always there; it only goes to work when there is nothing to read beside it.
   const lastSlip = state.lastAnalysis && state.lastAnalysis.verdict !== 'best' && state.lastAnalysis.verdict !== 'good';
   const opponentWait = useLasting(state.status === 'playing' && !state.stopped && (state.engineThinking || state.coachThinking), 500);
   const waiting = panel === 'moves' || lesson ? null : asking === 'hint' ? 'The coach is thinking…' : opponentWait && !lastSlip ? (state.engineThinking ? `${state.opponent.name} is thinking…` : 'The coach is checking your move…') : null;
@@ -358,129 +361,139 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
         <BoardArrows arrows={lessonBoard?.arrows ?? arrows} orientation={orientation === 'w' ? 'white' : 'black'} />
       </div>
 
-      {lesson ? (
-        <CoachStop
-          steps={lesson.steps}
-          index={lesson.index}
-          onIndex={(index) => setLesson({ ...lesson, index })}
-          onWhy={lesson.explained ? null : () => void onWhy(lesson)}
-          asking={asking === 'why'}
-          note={lesson.index === lesson.steps.length - 1 ? lesson.note : null}
-          onTakeBack={takeBack}
-          onLeave={leaveLesson}
-          leaveLabel={state.stopped ? 'Play on' : 'Back to game'}
-        />
-      ) : (
-        <div className="game-side">
-          <div className="quiet">
-            <ThinkingTiles active={waiting !== null} tone="light" top={34} size={5} />
-            {waiting ? (
-              <p className="opening-line waiting" role="status">
-                {waiting}
-              </p>
-            ) : panel === 'moves' ? (
-              <div className="movelist">
-                {state.history.length === 0 && <span className="muted">No moves yet.</span>}
-                {state.history.map((m, i) => (
-                  <span key={i} className={state.analyses[i] ? `mv v-${state.analyses[i]!.verdict}` : 'mv'}>
-                    {i % 2 === 0 && <span className="num">{i / 2 + 1}.</span>}
-                    {m.san}
-                  </span>
-                ))}
-              </div>
-            ) : over ? (
-              <div className="game-over">
-                <h3>{state.resultText}</h3>
-                <div className="row">
-                  {state.savedGameId && (
-                    <button className="primary" onClick={() => onReview(state.savedGameId!)}>
-                      Review the game
-                    </button>
-                  )}
-                  <button onClick={() => start(state.opponent.id)}>Play again</button>
+      <div className="game-side">
+        <CoachFigure thinking={waiting !== null || (lesson !== null && asking === 'why')} place={lesson ? 'lesson' : 'game'} />
+        {lesson ? (
+          <CoachStop
+            steps={lesson.steps}
+            index={lesson.index}
+            onIndex={(index) => setLesson({ ...lesson, index })}
+            onWhy={lesson.explained ? null : () => void onWhy(lesson)}
+            asking={asking === 'why'}
+            note={lesson.index === lesson.steps.length - 1 ? lesson.note : null}
+            onTakeBack={takeBack}
+            onLeave={leaveLesson}
+            leaveLabel={state.stopped ? 'Play on' : 'Back to game'}
+          />
+        ) : (
+          <>
+            <div className="quiet">
+              {waiting ? (
+                <p className="opening-line waiting" role="status">
+                  {waiting}
+                </p>
+              ) : panel === 'moves' ? (
+                <div className="movelist">
+                  {state.history.length === 0 && <span className="muted">No moves yet.</span>}
+                  {state.history.map((m, i) => (
+                    <span key={i} className={state.analyses[i] ? `mv v-${state.analyses[i]!.verdict}` : 'mv'}>
+                      {i % 2 === 0 && <span className="num">{i / 2 + 1}.</span>}
+                      {m.san}
+                    </span>
+                  ))}
                 </div>
-              </div>
-            ) : hintPage ? (
-              <button className="hint-line" onClick={() => setHints(hintPage.index + 1 < hintPage.pages.length ? { ...hintPage, index: hintPage.index + 1 } : null)}>
-                <span>{hintPage.pages[hintPage.index]}</span>
-                {hintPage.index + 1 < hintPage.pages.length && <Icon name="next" />}
+              ) : over ? (
+                <div className="game-over">
+                  <h3>{state.resultText}</h3>
+                  <div className="row">
+                    {state.savedGameId && (
+                      <button className="primary" onClick={() => onReview(state.savedGameId!)}>
+                        Review the game
+                      </button>
+                    )}
+                    <button onClick={() => start(state.opponent.id)}>Play again</button>
+                  </div>
+                </div>
+              ) : hintPage ? (
+                <button className="hint-line" onClick={() => setHints(hintPage.index + 1 < hintPage.pages.length ? { ...hintPage, index: hintPage.index + 1 } : null)}>
+                  <span>{hintPage.pages[hintPage.index]}</span>
+                  {hintPage.index + 1 < hintPage.pages.length && <Icon name="next" />}
+                </button>
+              ) : last && last.verdict !== 'best' && last.verdict !== 'good' ? (
+                <button className="last-verdict" onClick={() => openLesson(last)}>
+                  <span className={`badge v-${last.verdict}`}>{VERDICT_LABEL[last.verdict]}</span>
+                  <span className="coach-move">{last.san}</span>
+                  <span className="show">
+                    Show me <Icon name="next" size={18} />
+                  </span>
+                </button>
+              ) : (
+                <p className="opening-line">{opening ? opening.name : 'The coach speaks up when something goes wrong.'}</p>
+              )}
+              {settings.voiceInput && !over && panel !== 'moves' && <VoiceBar fen={state.fen} canMove={myTurn} onMove={tryMove} onCommand={onVoiceCommand} />}
+            </div>
+            <div className="dock" data-coach-floor>
+              <button onClick={takeBack} disabled={state.history.length === 0 || (state.playerColor === 'b' && state.history.length === 1)}>
+                <Icon name="undo" /> Take back
               </button>
-            ) : last && last.verdict !== 'best' && last.verdict !== 'good' ? (
-              <button className="last-verdict" onClick={() => openLesson(last)}>
-                <span className={`badge v-${last.verdict}`}>{VERDICT_LABEL[last.verdict]}</span>
-                <span className="coach-move">{last.san}</span>
-                <span className="show">
-                  Show me <Icon name="next" size={18} />
-                </span>
-              </button>
-            ) : (
-              <p className="opening-line">{opening ? opening.name : 'The coach speaks up when something goes wrong.'}</p>
-            )}
-            {settings.voiceInput && !over && panel !== 'moves' && <VoiceBar fen={state.fen} canMove={myTurn} onMove={tryMove} onCommand={onVoiceCommand} />}
-          </div>
-          <div className="dock">
-            <button onClick={takeBack} disabled={state.history.length === 0 || (state.playerColor === 'b' && state.history.length === 1)}>
-              <Icon name="undo" /> Take back
-            </button>
-            <button onClick={() => void onHint()} disabled={!myTurn || asking === 'hint'}>
-              <Icon name="hint" /> {asking === 'hint' ? '…' : 'Hint'}
-            </button>
-            <button
-              aria-expanded={menu}
-              onClick={() => {
-                setMenu((v) => !v);
-                setResigning(false);
-              }}
-            >
-              <Icon name="more" /> More
-            </button>
-          </div>
-          {menu && (
-            <div className="game-menu">
-              <button
-                onClick={() => {
-                  setPanel((p) => (p ? null : 'moves'));
-                  setMenu(false);
-                }}
-              >
-                <Icon name="list" /> {panel ? 'Hide moves' : 'Moves so far'}
+              <button onClick={() => void onHint()} disabled={!myTurn || asking === 'hint'}>
+                <Icon name="hint" /> {asking === 'hint' ? '…' : 'Hint'}
               </button>
               <button
+                aria-expanded={menu}
                 onClick={() => {
-                  setOrientation((o) => (o === 'w' ? 'b' : 'w'));
-                  setMenu(false);
+                  setMenu((v) => !v);
+                  setResigning(false);
                 }}
               >
-                <Icon name="flip" /> Flip board
-              </button>
-              <button
-                onClick={() => {
-                  void update({ showIdeas: !settings.showIdeas });
-                  setMenu(false);
-                }}
-              >
-                <Icon name="ideas" /> {settings.showIdeas ? 'Hide best moves' : 'Show best moves'}
-              </button>
-              <button onClick={sharePgn} disabled={state.history.length === 0}>
-                <Icon name="share" /> Share game
-              </button>
-              <button
-                disabled={over || state.history.length === 0}
-                onClick={() => {
-                  if (!resigning) {
-                    setResigning(true);
-                    return;
-                  }
-                  setMenu(false);
-                  void game.resign();
-                }}
-              >
-                <Icon name="flag" /> {resigning ? 'Tap again to resign' : 'Resign'}
+                <Icon name="more" /> More
               </button>
             </div>
-          )}
-        </div>
-      )}
+            {menu && (
+              <div className="game-menu">
+                <button
+                  onClick={() => {
+                    setPanel((p) => (p ? null : 'moves'));
+                    setMenu(false);
+                  }}
+                >
+                  <Icon name="list" /> {panel ? 'Hide moves' : 'Moves so far'}
+                </button>
+                <button
+                  onClick={() => {
+                    setOrientation((o) => (o === 'w' ? 'b' : 'w'));
+                    setMenu(false);
+                  }}
+                >
+                  <Icon name="flip" /> Flip board
+                </button>
+                <button
+                  onClick={() => {
+                    void update({ showIdeas: !settings.showIdeas });
+                    setMenu(false);
+                  }}
+                >
+                  <Icon name="ideas" /> {settings.showIdeas ? 'Hide best moves' : 'Show best moves'}
+                </button>
+                <button
+                  onClick={() => {
+                    void update({ appearance: dark ? 'light' : 'dark' });
+                    setMenu(false);
+                  }}
+                >
+                  <Icon name={dark ? 'sun' : 'moon'} /> {dark ? 'Light mode' : 'Dark mode'}
+                </button>
+                <button onClick={sharePgn} disabled={state.history.length === 0}>
+                  <Icon name="share" /> Share game
+                </button>
+                <button
+                  disabled={over || state.history.length === 0}
+                  onClick={() => {
+                    if (!resigning) {
+                      setResigning(true);
+                      return;
+                    }
+                    setMenu(false);
+                    void game.resign();
+                  }}
+                >
+                  <Icon name="flag" /> {resigning ? 'Tap again to resign' : 'Resign'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

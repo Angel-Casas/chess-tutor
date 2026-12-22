@@ -97,6 +97,23 @@ export function SettingsScreen() {
       </div>
 
       <div className="card">
+        <h3>Appearance</h3>
+        <div className="segmented" role="group" aria-label="Appearance">
+          {(
+            [
+              ['light', 'Light'],
+              ['dark', 'Dark'],
+              ['auto', 'Same as device'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={settings.appearance === id ? 'primary' : ''} aria-pressed={settings.appearance === id} onClick={() => void update({ appearance: id })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
         <h3>AI coach (NanoGPT)</h3>
         <p className="notice">
           <Icon name="lock" size={16} /> Your API key is stored only on this device (in this browser's local database). It is sent only to NanoGPT

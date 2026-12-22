@@ -31,7 +31,7 @@ import { explainOpening, type CoachResult } from '../ai/coach';
 import type { OpeningOutput } from '../ai/prompts';
 import { useCoachDeps, useSettings } from '../settings';
 import { SourceNote } from './CoachPanel';
-import { ThinkingCard } from './thinking/ThinkingTiles';
+import { ThinkingCard } from './thinking/CoachFigure';
 import { SpeakButton } from './SpeakButton';
 
 type View = { kind: 'list' } | { kind: 'build'; base?: RepLine } | { kind: 'train'; line: RepLine | null } | { kind: 'learn' };

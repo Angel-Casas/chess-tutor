@@ -5,6 +5,7 @@
 
   Tokens
     Colour   --bg ivory · --text walnut ink · --text-2 muted ink · --accent mahogany · --gold hairline
+             (dark mode swaps these under [data-theme='dark'])
              --rule / --rule-strong dividers · verdict scale --best … --blunder (each AA with its ink)
     Type     Cormorant Garamond (display, numbers in headings) · Inter (UI)
              scale 12 / 14 / 16 / 20 / 26 / 40 px
@@ -47,6 +48,35 @@
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Dark mode: the same club at night. Boards and pieces keep their own wood. */
+:root[data-theme='dark'] {
+  --bg: oklch(0.19 0.015 50);
+  --paper-2: oklch(0.255 0.022 50);
+  --text: oklch(0.94 0.018 85);
+  --text-2: oklch(0.75 0.025 75);
+  --accent: oklch(0.79 0.085 68);
+  --accent-ink: oklch(0.2 0.025 50);
+  --gold: oklch(0.66 0.09 78);
+  --rule: oklch(0.92 0.03 80 / 0.16);
+  --rule-strong: oklch(0.92 0.03 80 / 0.4);
+  --walnut: oklch(0.35 0.055 45);
+
+  --best: oklch(0.76 0.11 155);
+  --good: oklch(0.77 0.07 200);
+  --inacc: oklch(0.82 0.11 80);
+  --mistake: oklch(0.75 0.13 50);
+  --blunder: oklch(0.71 0.15 25);
+  --inacc-text: oklch(0.82 0.11 80);
+  --ok: oklch(0.76 0.11 155);
+  --err: oklch(0.74 0.14 25);
+
+  color-scheme: dark;
+}
+[data-theme='dark'] button.primary:hover:not(:disabled) { background: oklch(0.86 0.07 75); border-color: transparent; }
+[data-theme='dark'] .badge, [data-theme='dark'] .badge.v-inaccuracy { color: var(--accent-ink); }
+[data-theme='dark'] .ideas-toggle.on { border-color: oklch(0.7 0.1 250); color: oklch(0.8 0.08 250); background: oklch(0.7 0.1 250 / 0.12); }
+[data-theme='dark'] .shape-then, [data-theme='dark'] .shape-key .k-then { stroke: var(--text-2); border-color: var(--text-2); }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
@@ -256,7 +286,7 @@ button.speak { float: right; display: grid; place-items: center; min-height: 40p
 /* Three tabs: shared pieces */
 .screen { padding-top: max(4px, env(safe-area-inset-top)); }
 .screen-head { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 12px; }
-.screen-head .icon-btn { margin-right: -10px; }
+.screen-head > div { display: flex; margin-right: -10px; }
 .screen-head h2 { margin: 0; font-size: 2.2rem; }
 button.icon-btn { width: 44px; height: 44px; padding: 0; border: 0; display: grid; place-items: center; color: var(--text-2); flex: none; }
 .back-bar { max-width: 560px; margin: 0 auto; padding: max(4px, env(safe-area-inset-top)) 8px 0; }
@@ -334,38 +364,40 @@ button.resume { width: 100%; display: flex; align-items: center; gap: 12px; text
 .game-menu button { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 0; text-align: left; }
 .game-menu button + button { border-top: 1px solid var(--rule); }
 
-.coach-stop { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--walnut); color: oklch(0.95 0.02 85); animation: stop-in 320ms var(--ease-out) both; }
-@keyframes stop-in { from { transform: translateY(48px); } to { transform: none; } }
-.steps { flex: none; display: flex; gap: 4px; margin-bottom: 10px; }
-.steps i { flex: 1; height: 3px; background: oklch(0.95 0.02 85 / 0.3); }
-.steps i.on { background: oklch(0.85 0.07 80); }
-.coach-stop p { flex: 1; min-height: 0; margin: 0; font-family: var(--font-head); font-weight: 600; font-size: clamp(1.2rem, 3.2dvh, 1.75rem); line-height: 1.18; font-variant-numeric: lining-nums; }
-.stop-extra { flex: none; display: flex; align-items: center; min-height: 30px; font-size: 0.82rem; }
-.stop-extra:empty { display: none; }
-.stop-extra button { min-height: 36px; border: 0; padding: 0; color: oklch(0.88 0.07 80); text-decoration: underline; text-underline-offset: 4px; }
-.stop-actions { flex: none; display: flex; gap: 8px; }
-.stop-actions button { flex: 1; min-height: 52px; padding: 0 10px; border-radius: 26px; border-color: oklch(0.95 0.02 85 / 0.4); color: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
-.stop-actions .round { flex: 0 0 52px; padding: 0; }
-.stop-actions .light { flex: 1.4; background: oklch(0.95 0.02 85); color: var(--walnut); border-color: transparent; }
-.coach-stop button:hover:not(:disabled) { border-color: oklch(0.95 0.02 85 / 0.8); }
+/* The coach: a figure of tiles that is always under the board (src/ui/thinking). Words stand above it, or beside it on short screens. */
+.coach-tiles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
+.game-side > :not(.coach-tiles, .game-menu) { position: relative; }
+.quiet, .coach-stop, .dock { pointer-events: none; }
+.quiet > *, .dock > *, .stop-actions > *, .stop-extra > * { pointer-events: auto; }
+.quiet > p { pointer-events: none; }
+[data-coach='below'] .quiet { justify-content: flex-start; padding-top: 18px; padding-bottom: var(--coach-h); }
+[data-coach='beside'] .quiet { padding-left: var(--coach-w); }
+[data-coach='beside'] .quiet .opening-line { text-align: left; }
+[data-coach='beside'] .coach-stop > p, [data-coach='beside'] .stop-extra { margin-left: calc(var(--coach-w) - 16px); }
+.quiet .opening-line.waiting, .coach-stop > p.waiting { position: absolute; top: 6px; left: 0; right: 0; margin: 0; text-align: center; font-size: 1.2rem; font-style: italic; font-weight: 500; color: var(--text-2); }
+.coach-stop > p.waiting { top: 26px; }
 
-/* Thinking: tiles that gather into chess pieces (src/ui/thinking) */
-.thinking-tiles { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
-.thinking-tiles.leaving { pointer-events: none; }
-.coach-stop, .quiet { position: relative; }
-.coach-stop > :not(.thinking-tiles) { position: relative; }
-.coach-stop p.waiting { font-size: 1.25rem; pointer-events: none; }
-.stop-actions button:not(.light) { background: var(--walnut); }
-.quiet > :not(.thinking-tiles) { position: relative; }
-.quiet .opening-line.waiting { position: absolute; top: 4px; left: 0; right: 0; pointer-events: none; }
-.thinking-card { position: relative; height: 210px; margin: 12px 0; scroll-margin: 12px 0 calc(var(--tabs-h) + 12px + env(safe-area-inset-bottom)); overflow: hidden; background: var(--walnut); color: oklch(0.95 0.02 85); }
-.thinking-card p { position: relative; margin: 0; padding: 12px 16px; font-family: var(--font-head); font-weight: 600; font-size: 1.25rem; line-height: 1.2; pointer-events: none; }
+.coach-stop { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); animation: stop-in 320ms var(--ease-out) both; }
+@keyframes stop-in { from { opacity: 0; } to { opacity: 1; } }
+.steps { flex: none; display: flex; gap: 4px; margin-bottom: 10px; }
+.steps i { flex: 1; height: 3px; background: var(--rule); }
+.steps i.on { background: var(--accent); }
+.coach-stop > p { flex: none; margin: 0; font-family: var(--font-head); font-weight: 600; font-size: clamp(1.2rem, 2.9dvh, 1.5rem); line-height: 1.18; font-variant-numeric: lining-nums; }
+.stop-extra { flex: none; font-size: 0.82rem; color: var(--text-2); }
+.stop-extra button { min-height: 40px; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.stop-actions { flex: none; display: flex; gap: 8px; margin-top: auto; }
+.stop-actions button { flex: 1; min-height: 56px; padding: 0 10px; border-radius: 28px; background: var(--bg); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.stop-actions .round { flex: 0 0 56px; padding: 0; }
+.stop-actions .light { flex: 1.4; background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+.thinking-card { position: relative; height: 210px; margin: 12px 0; scroll-margin: 12px 0 calc(var(--tabs-h) + 12px + env(safe-area-inset-bottom)); overflow: hidden; }
+.thinking-card p { position: relative; margin: 0; padding: 8px 0; text-align: center; font-family: var(--font-head); font-style: italic; font-size: 1.2rem; line-height: 1.2; color: var(--text-2); pointer-events: none; }
 
 @media (min-width: 900px) {
   .game { display: grid; grid-template: 60px minmax(0, 1fr) / auto 380px; column-gap: 32px; justify-content: center; padding: 12px 24px 24px; }
   .game .board-wrap { grid-row: 1 / 3; grid-column: 1; width: min(100vw - 460px, 100dvh - 48px, 760px); align-self: center; border-width: 9px; }
   .game-top { grid-column: 2; height: 60px; }
-  .game-side, .coach-stop { grid-column: 2; max-height: 420px; margin: 0; }
+  .game-side { grid-column: 2; max-height: 460px; }
 }
 
 /* Wider screens: board on the left, coach and controls beside it */

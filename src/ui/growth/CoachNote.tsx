@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useCoachDeps } from '../../settings';
 import { fallbackLetter, letterKey, writeLetter, type CoachLetter, type LetterInput } from '../../growth/letter';
 import { SpeakButton } from '../SpeakButton';
-import { ThinkingCard } from '../thinking/ThinkingTiles';
+import { ThinkingCard } from '../thinking/CoachFigure';
 
 /**
  * "A note from your coach": written by the AI from your growth numbers, once a week.

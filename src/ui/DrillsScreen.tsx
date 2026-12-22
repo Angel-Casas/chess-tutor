@@ -17,7 +17,7 @@ import type { ExplainMoveOutput, HintOutput } from '../ai/prompts';
 import { useCoachDeps, useSettings } from '../settings';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
-import { ThinkingCard } from './thinking/ThinkingTiles';
+import { ThinkingCard } from './thinking/CoachFigure';
 import { SpeakButton } from './SpeakButton';
 import { BoardArrows } from './BoardArrows';
 import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';

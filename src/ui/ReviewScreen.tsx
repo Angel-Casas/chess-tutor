@@ -14,7 +14,7 @@ import { BoardArrows } from './BoardArrows';
 import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
-import { ThinkingCard } from './thinking/ThinkingTiles';
+import { ThinkingCard } from './thinking/CoachFigure';
 import { OPENINGS } from '../game/openings';
 import { SpeakButton } from './SpeakButton';
 import { firstDeviation, moveLabel, type RepLine } from '../repertoire/repertoire';

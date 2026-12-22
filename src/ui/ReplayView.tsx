@@ -20,7 +20,7 @@ import type { ExplainMoveOutput, HintOutput } from '../ai/prompts';
 import { useCoachDeps } from '../settings';
 import { Explanation } from './Explanation';
 import { SourceNote } from './CoachPanel';
-import { ThinkingCard } from './thinking/ThinkingTiles';
+import { ThinkingCard } from './thinking/CoachFigure';
 import { SpeakButton } from './SpeakButton';
 import {
   REPLAY_MOVES,

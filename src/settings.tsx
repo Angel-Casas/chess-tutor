@@ -8,6 +8,7 @@ import type { CoachDeps } from './ai/coach';
 import { speak } from './voice/voice';
 import { SKILLS, type SkillId } from './coach/lesson';
 import type { OpponentId } from './opponents/opponents';
+import { applyAppearance, type Appearance } from './appearance';
 
 export interface Settings {
   /** NanoGPT key. Stored only in this browser's IndexedDB. */
@@ -34,6 +35,8 @@ export interface Settings {
   voiceName: string;
   /** Draw the engine's top moves as arrows on every board. */
   showIdeas: boolean;
+  /** Light, dark, or whatever the device uses. */
+  appearance: Appearance;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceRate: 1,
   voiceName: '',
   showIdeas: false,
+  appearance: 'light',
 };
 
 /** What answering "How well do you play?" sets. */
@@ -79,6 +83,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setLoaded(true);
     });
   }, []);
+
+  useEffect(() => {
+    if (loaded) applyAppearance(settings.appearance);
+  }, [loaded, settings.appearance]);
 
   const update = useCallback(async (patch: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...patch }));

@@ -12,7 +12,7 @@ import { StoryBoard } from './StoryBoard';
 import { actOf, type Chapter, type Trial } from './story';
 import { duelOutcome, replayFrom, sameSan, sealsFor } from './progress';
 import { narrate } from './narrator';
-import { ThinkingCard } from '../ui/thinking/ThinkingTiles';
+import { ThinkingCard } from '../ui/thinking/CoachFigure';
 
 export interface TrialResult {
   seals: number;

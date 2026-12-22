@@ -75,7 +75,7 @@
 .wmap-sq .heat { animation: heat-in 500ms var(--ease-out) both; }
 @keyframes heat-in { from { opacity: 0; } }
 .heat-n { font-family: var(--font-head); font-size: 17px; font-weight: 700; fill: var(--text); pointer-events: none; }
-.heat-n.light { fill: var(--accent-ink); }
+.heat-n.light { fill: oklch(0.97 0.012 85); }
 .wmap-insights { margin: 8px 0; padding-left: 18px; }
 .wmap-insights li { margin: 6px 0; line-height: 1.45; font-family: var(--font-head); font-size: 1.12rem; }
 .wmap-detail { border-top: 1px dashed var(--rule-strong); margin-top: 8px; padding-top: 4px; }
