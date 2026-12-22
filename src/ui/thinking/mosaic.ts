@@ -9,6 +9,8 @@ export const COLORS: Record<Tone, Record<Shade, string>> = {
   light: { light: '#7a4a35', mid: '#5b3524', dark: '#3a2117', mark: '#d3a855' },
   dark: { light: '#fbf3e2', mid: '#e8d3ab', dark: '#a8714f', mark: '#a2452c' },
 };
+/** The shade a ripple leaves on the tiles it passes: lighter wood by day, darker by night. */
+const RIPPLE: Record<Tone, string> = { light: '#bd9277', dark: '#a97c5a' };
 const FULL = 'KQRBN#';
 const FAINT = "·:'.";
 
@@ -78,6 +80,17 @@ const TALLER = 0.045;
 /** Where a breathing figure shows a point, in tile units. */
 export const breathed = (b: Breath, x: number, y: number): [number, number] => [b.x + (x - b.x) * (1 + WIDER * b.depth), b.y + (y - b.y) * (1 + TALLER * b.depth)];
 
+/** A ring of changed shade that spreads over the figure, in tile units. */
+export interface Ripple {
+  x: number;
+  y: number;
+  radius: number;
+  /** From 0 to 1. */
+  strength: number;
+}
+/** Half the width of the ring, in tiles. */
+const RING = 3.2;
+
 export interface Frame {
   tiles: Tile[];
   time: number;
@@ -89,6 +102,7 @@ export interface Frame {
   /** Tiles on their way back are see-through, because the answer is already there to read. */
   faint: boolean;
   breath: Breath;
+  ripple: Ripple | null;
   /** The resting coach blinks now and then. */
   blink: boolean;
 }
@@ -127,6 +141,15 @@ export function drawTiles(g: CanvasRenderingContext2D, f: Frame) {
     g.globalAlpha = tile.flight ? (f.faint ? 0.4 : 0.82) : 1;
     g.fillStyle = colors[shade];
     g.fillRect(X + 0.5, Y + 0.5, size - 1, size - 1);
+    if (f.ripple && !tile.flight) {
+      const off = (Math.hypot(x + 0.5 - f.ripple.x, y + 0.5 - f.ripple.y) - f.ripple.radius) / RING;
+      const lift = f.ripple.strength * Math.exp(-off * off);
+      if (lift > 0.02) {
+        g.globalAlpha = lift;
+        g.fillStyle = RIPPLE[f.tone];
+        g.fillRect(X + 0.5, Y + 0.5, size - 1, size - 1);
+      }
+    }
     g.globalAlpha = tile.flight && f.faint ? 0.25 : 0.6;
     const onPale = f.tone === 'dark' ? shade === 'light' || shade === 'mid' : shade === 'mark';
     g.fillStyle = onPale ? ink : pale;

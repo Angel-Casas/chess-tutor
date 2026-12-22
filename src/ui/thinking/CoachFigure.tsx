@@ -7,13 +7,19 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { useDark } from '../../appearance';
 import { Flock, type Cell, type Tile } from './flock';
-import { breathed, COLORS, drawTiles, type Breath, ORDER, pieceCells, type PieceType } from './mosaic';
+import { breathed, COLORS, drawTiles, type Breath, type Ripple, ORDER, pieceCells, type PieceType } from './mosaic';
 
 const MOVING_MS = 31;
-/** Only a slow breath moves at rest, so fewer frames save battery. */
+/** Only something slow happens at rest, so fewer frames save battery. */
 const RESTING_MS = 48;
+/** What the coach does at rest: a soft ripple of shade from its middle, or the whole figure breathing. */
+const AT_REST = 'ripple' as 'ripple' | 'breath';
 /** Seconds for one breath, in and out. */
 const BREATH = 4.6;
+/** Seconds from one ripple to the next, how fast it spreads in tiles a second, and how strong it starts. */
+const RIPPLE_EVERY = 6;
+const RIPPLE_SPEED = 7;
+const RIPPLE_STRENGTH = 0.75;
 
 interface Scene {
   size: number;
@@ -112,7 +118,8 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
     let last = performance.now();
     let time = 0;
     let calm = 0;
-    let breathing = 0;
+    let resting = 0;
+    let ripple: Ripple | null = null;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const cur = live.current;
@@ -125,14 +132,23 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       if (!still) {
         time += dt;
         cur.flock.step(dt);
-        // It breathes only at rest: each breath starts from nothing, and fades out when the tiles leave.
+        // Each rest starts from nothing, and what is going on fades out when the tiles leave.
         calm = moving ? Math.max(0, calm - dt * 2) : Math.min(1, calm + dt);
-        breathing = calm > 0 ? breathing + dt : 0;
-        cur.breath = { ...foot(cur.flock.shape), depth: calm * (0.5 - 0.5 * Math.cos((breathing / BREATH) * Math.PI * 2)) };
+        resting = calm > 0 ? resting + dt : 0;
+        const { x, top, y } = extent(cur.flock.shape);
+        if (AT_REST === 'breath') cur.breath = { x, y, depth: calm * (0.5 - 0.5 * Math.cos((resting / BREATH) * Math.PI * 2)) };
+        else {
+          // The first one comes soon after it settles, and each fades as it spreads.
+          const age = (resting + RIPPLE_EVERY - 1.5) % RIPPLE_EVERY;
+          const reach = (y - top) * 0.75;
+          const radius = age * RIPPLE_SPEED;
+          const strength = resting < 1.5 ? 0 : calm * RIPPLE_STRENGTH * Math.min(1, age * 2.5) * Math.max(0, 1 - radius / (reach * 1.35));
+          ripple = strength > 0 ? { x, y: (top + y) / 2, radius, strength } : null;
+        }
       }
       const d = el.width / cur.width;
       g.setTransform(d, 0, 0, d, 0, 0);
-      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, breath: cur.breath, blink: !still && !moving && shapeIn(cur.scene, cur.flock) === KNIGHT && time % 4.7 < 0.16 });
+      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, breath: cur.breath, ripple, blink: !still && !moving && shapeIn(cur.scene, cur.flock) === KNIGHT && time % 4.7 < 0.16 });
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -190,15 +206,16 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
 
 const sameSpot = (a?: Cell[], b?: Cell[]) => a?.length === b?.length && a?.[0]?.x === b?.[0]?.x && a?.[0]?.y === b?.[0]?.y;
 
-/** The middle of the row a shape stands on. */
-function foot(shape: Cell[]) {
-  let [left, right, y] = [Infinity, -Infinity, 0];
+/** The middle of a shape, its top, and the row it stands on. */
+function extent(shape: Cell[]) {
+  let [left, right, top, y] = [Infinity, -Infinity, Infinity, 0];
   for (const c of shape) {
     left = Math.min(left, c.x);
     right = Math.max(right, c.x + 1);
+    top = Math.min(top, c.y);
     y = Math.max(y, c.y + 1);
   }
-  return { x: shape.length ? (left + right) / 2 : 0, y };
+  return shape.length ? { x: (left + right) / 2, top, y } : { x: 0, top: 0, y: 0 };
 }
 
 const KNIGHT = ORDER.indexOf('N');
