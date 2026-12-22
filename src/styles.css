@@ -195,6 +195,30 @@ button.primary:hover:not(:disabled) { border-color: var(--walnut); background: v
 .list-item.active { border-bottom-color: var(--gold); box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px; }
 .models { max-height: 50vh; overflow: auto; margin-top: 8px; }
 
+/* Key moments of a reviewed game: the board stays in view above the list, or beside it when there is room */
+.moments { --board: min(100vw - 32px, 46dvh, 340px); --stage: calc(var(--board) + 46px + env(safe-area-inset-top)); overflow-anchor: none; }
+.moment-board { position: sticky; top: 0; z-index: 4; margin: 0 -16px; padding: calc(4px + env(safe-area-inset-top)) 16px 0; background: var(--bg); border-bottom: 1px solid var(--rule); }
+.moment-board .board-wrap { width: var(--board); margin: 0 auto; box-shadow: none; touch-action: pan-y; }
+.moment-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; margin: 0; padding: 9px 0; }
+.moment-key i { display: inline-block; width: 14px; height: 4px; margin-right: 4px; vertical-align: middle; }
+.moments .list { border-top: 0; }
+.moments .list > li, .moments .thinking-card { scroll-margin: calc(var(--stage) + 4px) 0 calc(var(--tabs-h) + 12px + env(safe-area-inset-bottom)); }
+.moments .list > li.open { border-bottom: 1px solid var(--gold); box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px; }
+.moments .list-item.active { border-bottom: 0; box-shadow: none; padding-left: 0; padding-bottom: 4px; }
+.moments .list-item:active:not(:disabled) { transform: none; }
+.moment-more { padding-bottom: 10px; }
+.moment-more .row { margin: 8px 0; }
+.moment-more .row button { padding-left: 10px; padding-right: 10px; }
+.moment-more .ideas-toggle { min-height: 44px; }
+@media (min-width: 680px) {
+  .screen.review { max-width: 760px; }
+  .moments { --board: min(360px, 100dvh - 150px); --stage: 8px; display: grid; grid-template-columns: minmax(0, 1fr) var(--board); column-gap: 28px; align-items: start; }
+  .moments > h3 { grid-column: 1 / -1; }
+  .moments .list { grid-column: 1; grid-row: 2; border-top: 1px solid var(--rule); }
+  .moment-board { grid-column: 2; grid-row: 2; top: 12px; margin: 0; padding: 0; border: 0; }
+  .moment-board .board-wrap { max-width: none; }
+}
+
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; font-size: 0.9rem; }
 .check { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-size: 0.9rem; }
@@ -418,16 +442,6 @@ button.resume { width: 100%; display: flex; align-items: center; gap: 12px; text
     grid-column: 1; grid-row: 1 / span 60; position: sticky; top: 12px;
     width: min(620px, calc(100dvh - 190px)); max-width: none; margin: 12px 0 0;
   }
-  /* Review of one game: the selected key moment with its board sits beside the list */
-  .screen:has(> .card > .board-wrap.small) {
-    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start;
-  }
-  .screen:has(> .card > .board-wrap.small) > * { grid-column: 1; min-width: 0; }
-  .screen > .card:has(> .board-wrap.small) {
-    grid-column: 2; grid-row: 1 / span 60; position: sticky; top: 12px;
-    max-height: calc(100dvh - 120px); overflow-y: auto;
-  }
-  .screen > .card > .board-wrap.small { max-width: min(460px, calc(100dvh - 330px)); }
   .tabs { left: 50%; right: auto; transform: translateX(-50%); width: min(720px, 100%); border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); }
 }
 

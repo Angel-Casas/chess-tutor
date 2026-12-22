@@ -1,25 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Chessboard } from 'react-chessboard';
-import { ARROW, BOARD } from './theme';
 import { db, type AnalysisRecord, type GameRecord } from '../db/db';
 import { getEngine } from '../engine/engine';
 import { reviewGame, pickKeyMoments } from '../coach/review';
 import { VERDICT_LABEL } from '../coach/classify';
-import { TAG_LABEL, type MoveAnalysis } from '../coach/types';
-import { formatEval } from '../engine/uci';
+import type { MoveAnalysis } from '../coach/types';
 import { explainMove, explainOpening, gameLessons, type CoachResult } from '../ai/coach';
 import type { ExplainMoveOutput, LessonsOutput, OpeningOutput } from '../ai/prompts';
-import { useCoachDeps, useSettings } from '../settings';
-import { BoardArrows } from './BoardArrows';
-import { IdeasLine, IdeasToggle, ideaArrows, useIdeas } from './Ideas';
-import { Explanation } from './Explanation';
+import { useCoachDeps } from '../settings';
+import { KeyMoments } from './KeyMoments';
 import { SourceNote } from './CoachPanel';
 import { ThinkingCard } from './thinking/CoachFigure';
 import { OPENINGS } from '../game/openings';
 import { SpeakButton } from './SpeakButton';
 import { firstDeviation, moveLabel, type RepLine } from '../repertoire/repertoire';
 import { ReplayView } from './ReplayView';
-import { TurningPointCard, starText, useReplayResults } from './ReplayEntry';
+import { TurningPointCard, useReplayResults } from './ReplayEntry';
 import { replayable } from '../replay/replay';
 import { replayId } from '../replay/store';
 
@@ -29,10 +24,9 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
   const [game, setGame] = useState<GameRecord | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisRecord | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
-  const [selected, setSelected] = useState<MoveAnalysis | null>(null);
-  const { settings } = useSettings();
-  const ideas = useIdeas(selected ? selected.fenBefore : null, settings.showIdeas);
-  const [why, setWhy] = useState<CoachResult<ExplainMoveOutput> | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [whys, setWhys] = useState<Record<number, CoachResult<ExplainMoveOutput>>>({});
+  const [explaining, setExplaining] = useState<number | null>(null);
   const [lessons, setLessons] = useState<CoachResult<LessonsOutput> | null>(null);
   const [opening, setOpening] = useState<CoachResult<OpeningOutput> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -62,6 +56,7 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
     };
     await db.analyses.put(rec);
     setAnalysis(rec);
+    setWhys({});
     setProgress(null);
   }, [game]);
 
@@ -123,15 +118,18 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
 
   const onWhy = async (m: MoveAnalysis) => {
     setBusy('why');
+    setExplaining(m.ply);
     try {
-      setWhy(await explainMove(deps, m));
+      const r = await explainMove(deps, m);
+      setWhys((all) => ({ ...all, [m.ply]: r }));
     } finally {
+      setExplaining(null);
       setBusy(null);
     }
   };
 
   return (
-    <div className="screen">
+    <div className="screen review">
       <div className="row space">
         <button onClick={onBack}>← Progress</button>
         <button onClick={() => void run()} disabled={progress !== null}>
@@ -238,81 +236,19 @@ export function ReviewScreen({ gameId, onBack }: { gameId: string; onBack: () =>
             )}
           </div>
 
-          <h3>Key moments</h3>
-          {key.length === 0 && <p className="muted">No inaccuracies or worse. Nice game!</p>}
-          <ul className="list">
-            {key.map((m) => (
-              <li key={m.ply}>
-                <button
-                  className={`list-item ${selected?.ply === m.ply ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelected(m);
-                    setWhy(null);
-                  }}
-                >
-                  <span>
-                    <span className={`badge v-${m.verdict}`}>{VERDICT_LABEL[m.verdict]}</span> {Math.floor(m.ply / 2) + 1}
-                    {m.color === 'w' ? '.' : '...'} {m.san} <span className="muted">(best {m.bestSan})</span>
-                  </span>
-                  <span className="muted">
-                    {formatEval(m.evalBeforeWhite)} → {formatEval(m.evalAfterWhite)}
-                    {m.tags.length > 0 && ` · ${m.tags.map((t) => TAG_LABEL[t]).join(', ')}`}
-                    {replays.has(replayId(game.id, m.ply)) && <span className="replay-badge"> · Rewritten {starText(replays.get(replayId(game.id, m.ply))!.stars)}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {selected && (
-            <div className="card">
-              <div className="board-wrap small">
-                <Chessboard
-                  options={{
-                    ...BOARD,
-                    id: 'review',
-                    position: selected.fenBefore,
-                    boardOrientation: game.playerColor === 'w' ? 'white' : 'black',
-                    allowDragging: false,
-                  }}
-                />
-                <BoardArrows
-                  orientation={game.playerColor === 'w' ? 'white' : 'black'}
-                  arrows={[
-                    // Engine ideas other than the best move (that one stays green).
-                    ...ideaArrows(selected.fenBefore, ideas).filter((a) => a.startSquare + a.endSquare !== selected.bestUci.slice(0, 4)),
-                    { startSquare: selected.uci.slice(0, 2), endSquare: selected.uci.slice(2, 4), color: ARROW.played },
-                    { startSquare: selected.bestUci.slice(0, 2), endSquare: selected.bestUci.slice(2, 4), color: ARROW.best },
-                  ]}
-                />
-              </div>
-              <p className="muted">
-                Red: your move {selected.san}. Green: engine best {selected.bestSan}.{settings.showIdeas ? ' Blue: other engine ideas.' : ''} Line:{' '}
-                {selected.bestLineSan.join(' ')}
-              </p>
-              <div className="ideas-bar">
-                <IdeasToggle />
-                {settings.showIdeas && <IdeasLine list={ideas} />}
-              </div>
-              <div className="row">
-                <button onClick={() => void onWhy(selected)} disabled={busy !== null}>
-                  {busy === 'why' ? 'Thinking…' : 'Why?'}
-                </button>
-                {canReplay.some((m) => m.ply === selected.ply) && (
-                  <button className="primary" onClick={() => setReplay(selected)}>
-                    Replay from here
-                  </button>
-                )}
-              </div>
-              <ThinkingCard active={busy === 'why'} />
-              {why && (
-                <>
-                  <Explanation e={why.value} />
-                  <SourceNote r={why} />
-                </>
-              )}
-            </div>
-          )}
+          <KeyMoments
+            moments={key}
+            side={game.playerColor}
+            picked={picked}
+            onPick={setPicked}
+            whys={whys}
+            thinking={explaining}
+            busy={busy !== null}
+            onWhy={(m) => void onWhy(m)}
+            canReplay={(m) => canReplay.some((x) => x.ply === m.ply)}
+            onReplay={setReplay}
+            resultOf={(m) => replays.get(replayId(game.id, m.ply))}
+          />
         </>
       )}
     </div>
