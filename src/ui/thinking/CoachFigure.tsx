@@ -1,6 +1,6 @@
 /**
- * The coach: a knight built from small tiles that is always there during a game. Between moves it
- * slowly turns into the other pieces, and it is a knight again whenever it speaks. While it thinks,
+ * The coach: a chess piece built from small tiles that is always there during a game. It starts as a
+ * random piece and slowly turns into the others, and takes a random shape to explain a mistake. While it thinks,
  * its tiles stream into other pieces one by one, and when the answer is ready they come back.
  * Tapping it blows the tiles apart for a moment.
  */
@@ -15,10 +15,12 @@ const RESTING_MS = 80;
 
 interface Scene {
   size: number;
-  rest: Cell[] | null;
+  /** The shapes it can rest as, in the order of ORDER. */
+  rest: Cell[][] | null;
+  /** At rest, slowly go from shape to shape. */
+  wander: boolean;
+  round: number;
   pieces: Cell[][];
-  /** The shapes it wanders through at rest, starting with `rest`. */
-  idle?: Cell[][];
 }
 
 /** One of the coach's tiles, lent to the board. */
@@ -59,21 +61,26 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       const s = layOut.current(el);
       const cur = live.current;
       if (cur && cur.width === width && cur.height === height && cur.scene.size === s.size) {
-        const there = sameSpot(cur.scene.rest, s.rest) && cur.flock.shown === 0;
-        const same = there && !cur.scene.idle === !s.idle;
+        const here = sameSpot(cur.scene.rest?.[0], s.rest?.[0]);
+        if (here && cur.scene.wander === s.wander && cur.scene.round === s.round) return;
+        // It takes a new shape to speak or for a new game, and keeps it when the same game goes on.
+        const now = shapeIn(cur.scene, cur.flock);
+        const keep = here && s.wander && cur.scene.round === s.round;
         cur.scene = s;
-        if (!cur.thinking && !same) settle(cur.flock, s, there);
+        if (!cur.thinking) settle(cur.flock, s, now, keep);
         return;
       }
       const d = Math.min(2, window.devicePixelRatio || 1);
       el.width = Math.round(width * d);
       el.height = Math.round(height * d);
       const flock = new Flock({ width: width / s.size, height: height / s.size });
-      const count = Math.max(1, ...s.pieces.map((p) => p.length), s.rest?.length ?? 0);
-      // Without a resting place the tiles come in from the left edge.
-      flock.place(s.rest ?? Array.from({ length: count }, (_, i) => ({ x: -3, y: (i / count) * (height / s.size), shade: 'light' as const })), count);
+      const count = Math.max(1, ...[...s.pieces, ...(s.rest ?? [])].map((p) => p.length));
+      // A new size keeps the piece it had. Without a resting place the tiles come in from the left edge.
+      const had = cur ? shapeIn(cur.scene, cur.flock) : -1;
+      const start = had >= 0 ? had : Math.floor(Math.random() * ORDER.length);
+      flock.place(s.rest?.[start] ?? Array.from({ length: count }, (_, i) => ({ x: -3, y: (i / count) * (height / s.size), shade: 'light' as const })), count);
       live.current = { flock, scene: s, width, height, thinking: false };
-      settle(flock, s, true);
+      settle(flock, s, start, true);
       sync();
     };
     fit();
@@ -91,7 +98,7 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
     const { pieces } = cur.scene;
     if (cur.thinking && noMotion()) cur.flock.place(pieces[Math.floor(Math.random() * pieces.length)] ?? [], cur.flock.tiles.length);
     else if (cur.thinking) cur.flock.think(pieces);
-    else settle(cur.flock, cur.scene, false);
+    else settle(cur.flock, cur.scene, -1, false);
   }
 
   useEffect(() => {
@@ -117,7 +124,7 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       }
       const d = el.width / cur.width;
       g.setTransform(d, 0, 0, d, 0, 0);
-      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, blink: !still && !moving && cur.flock.shown === 0 && time % 4.7 < 0.16 });
+      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, blink: !still && !moving && shapeIn(cur.scene, cur.flock) === KNIGHT && time % 4.7 < 0.16 });
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -172,19 +179,32 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
   return <canvas ref={canvas} className="coach-tiles" aria-hidden="true" onPointerDown={onPointerDown} />;
 }
 
-const sameSpot = (a: Cell[] | null, b: Cell[] | null) => a?.length === b?.length && a?.[0]?.x === b?.[0]?.x && a?.[0]?.y === b?.[0]?.y;
+const sameSpot = (a?: Cell[], b?: Cell[]) => a?.length === b?.length && a?.[0]?.x === b?.[0]?.x && a?.[0]?.y === b?.[0]?.y;
 
-/** Back to the resting figure, unless it is `there` already, and on from it if the scene lets it wander. */
-function settle(flock: Flock, { rest, idle }: Scene, there: boolean) {
+const KNIGHT = ORDER.indexOf('N');
+
+/** Which resting shape the tiles have now, as an index into ORDER, or -1 while they show something else. */
+const shapeIn = (scene: Scene, flock: Flock) => scene.rest?.indexOf(flock.shape) ?? -1;
+
+/** Comes to rest: it keeps the shape `now`, or takes another at random. Then it goes on in random order if it may wander. */
+function settle(flock: Flock, { rest, wander }: Scene, now: number, keep: boolean) {
   if (!rest) return;
-  if (noMotion()) flock.place(rest, flock.tiles.length);
-  else {
-    if (!there) flock.rest(rest);
-    flock.wander(idle ?? []);
+  const others = rest
+    .filter((_, i) => i !== now)
+    .map((p) => ({ p, k: Math.random() }))
+    .sort((a, b) => a.k - b.k)
+    .map(({ p }) => p);
+  const kept = keep ? rest[now] : undefined;
+  const first = kept ?? others.shift()!;
+  if (!kept && rest[now]) others.push(rest[now]);
+  if (noMotion()) {
+    flock.place(first, flock.tiles.length);
+    return;
   }
+  if (kept) flock.shape = first;
+  else flock.rest(first);
+  flock.wander(wander ? [first, ...others] : []);
 }
-
-const IDLE: readonly PieceType[] = ['B', 'R', 'Q', 'K', 'P'];
 
 /** Room the words need above the coach, in pixels. With less than this left over, it stands beside them. */
 const WORDS = 172;
@@ -193,7 +213,7 @@ const WORDS = 172;
  * Fills its positioned parent and stands on the row of buttons there (marked data-coach-floor).
  * Tells the parent how much room it takes: data-coach is "below" or "beside", --coach-w and --coach-h its size.
  */
-export function CoachFigure({ thinking, place, lender }: { thinking: boolean; place: string; lender?: Ref<TileLender> }) {
+export function CoachFigure({ thinking, place, round, lender }: { thinking: boolean; place: string; round: number; lender?: Ref<TileLender> }) {
   const scene = (el: HTMLCanvasElement): Scene => {
     const box = el.parentElement!;
     const floor = box.querySelector<HTMLElement>('[data-coach-floor]');
@@ -211,12 +231,10 @@ export function CoachFigure({ thinking, place, lender }: { thinking: boolean; pl
     const middle = el.clientWidth / 2 / size;
     const high = Math.max(9, Math.min(46, Math.floor((bottom - 40) / size)));
     const resting = (t: PieceType) => pieceCells(t, rows, below ? middle : (18 + wide / 2) / size, ground);
-    const rest = resting('N');
-    // While it explains a mistake it stays a knight.
-    const idle = place === 'game' ? [rest, ...IDLE.map(resting)] : undefined;
-    return { size, rest, idle, pieces: ORDER.map((t) => pieceCells(t, high, middle, ground)) };
+    // It holds still while it explains a mistake.
+    return { size, rest: ORDER.map(resting), wander: place === 'game', round, pieces: ORDER.map((t) => pieceCells(t, high, middle, ground)) };
   };
-  return <TileCanvas thinking={thinking} place={place} scene={scene} lender={lender} />;
+  return <TileCanvas thinking={thinking} place={`${place} ${round}`} scene={scene} lender={lender} />;
 }
 
 /** The thinking coach as a block of its own, for places where the answer appears below a button. */
@@ -230,7 +248,7 @@ export function ThinkingCard({ active, label = 'The coach is thinking…' }: { a
   const scene = (el: HTMLCanvasElement): Scene => {
     const size = 5;
     const rows = Math.floor((el.clientHeight - 56) / size);
-    return { size, rest: null, pieces: ORDER.map((t) => pieceCells(t, rows, el.clientWidth / 2 / size, (el.clientHeight - 8) / size)) };
+    return { size, rest: null, wander: false, round: 0, pieces: ORDER.map((t) => pieceCells(t, rows, el.clientWidth / 2 / size, (el.clientHeight - 8) / size)) };
   };
   return (
     <div className="thinking-card" role="status" ref={card}>

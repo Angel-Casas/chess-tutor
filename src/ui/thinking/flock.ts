@@ -79,17 +79,15 @@ export class Flock {
     return this.tiles.some((t) => t.flight || t.next);
   }
 
-  /** Which of the pieces it shows or is turning into. 0 is the resting figure unless it is thinking. */
-  get shown(): number {
-    return this.piece;
-  }
+  /** The shape it has or is turning into. */
+  shape: Cell[] = [];
 
   /** Puts `count` tiles straight onto a shape. */
   place(cells: Cell[], count = cells.length) {
     if (!cells.length) return;
     const n = Math.max(count, cells.length);
     this.pieces = [];
-    this.piece = 0;
+    this.shape = cells;
     this.tiles = Array.from({ length: n }, (_, i) => {
       const home = cells[Math.floor((i * cells.length) / n)]!;
       return { x: home.x, y: home.y, home, next: null, flight: null };
@@ -108,11 +106,10 @@ export class Flock {
   /** Back to one shape, and stay there. */
   rest(cells: Cell[]) {
     this.pieces = [];
-    this.piece = 0;
     this.send(cells, RETURN);
   }
 
-  /** From the resting figure, which is the first of these, slowly on to the others and round again. */
+  /** From the figure it has now, which is the first of these, slowly on to the others and round again. */
   wander(pieces: Cell[][]) {
     this.pieces = pieces.filter((p) => p.length > 0);
     this.piece = 0;
@@ -123,6 +120,7 @@ export class Flock {
   /** Queues every tile for a new shape: the highest leave first, the lowest places fill first. */
   private send(cells: Cell[], pace: Pace) {
     if (!cells.length || !this.tiles.length) return;
+    this.shape = cells;
     const n = this.tiles.length;
     const jitter = () => this.random() * 2.5;
     const leaving = this.tiles.map((tile) => ({ tile, k: tile.y + jitter() })).sort((a, b) => a.k - b.k);

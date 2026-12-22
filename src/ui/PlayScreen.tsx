@@ -50,6 +50,8 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
   const pick = opponentById(settings.opponentId);
   const game = useGame(pick, stopOn);
   const { state } = game;
+  /** Counts the games started here, so the coach greets each one as another piece. */
+  const [round, setRound] = useState(0);
   const [inGame, setInGame] = useState(false);
   const [orientation, setOrientation] = useState<Color>('w');
   const [selected, setSelected] = useState<string | null>(null);
@@ -214,6 +216,7 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
     setMenu(false);
     setOrientation(color);
     game.newGame(color, opponentById(id));
+    setRound((r) => r + 1);
     setInGame(true);
   };
 
@@ -371,7 +374,7 @@ export function PlayScreen({ onReview, onSettings, onPlaying }: Props) {
       </div>
 
       <div className="game-side">
-        <CoachFigure thinking={waiting !== null || (lesson !== null && asking === 'why')} place={lesson ? 'lesson' : 'game'} lender={coachTiles} />
+        <CoachFigure thinking={waiting !== null || (lesson !== null && asking === 'why')} place={lesson ? 'lesson' : 'game'} round={round} lender={coachTiles} />
         {lesson ? (
           <CoachStop
             steps={lesson.steps}

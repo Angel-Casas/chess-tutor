@@ -87,10 +87,10 @@ describe('coach tiles', () => {
     f.tiles[0]!.away = false;
     run(f, WANDER_HOLD + slow);
     expect(filled(f, big)).toBe(big.length);
-    expect(f.shown).toBe(1);
+    expect(f.shape).toBe(big);
     run(f, WANDER_HOLD + slow);
     expect(filled(f, small)).toBe(small.length);
-    expect(f.shown).toBe(0);
+    expect(f.shape).toBe(small);
     f.wander([]);
     run(f, WANDER_HOLD * 2);
     expect(f.moving).toBe(false);
