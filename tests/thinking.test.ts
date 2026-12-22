@@ -106,6 +106,24 @@ describe('coach tiles', () => {
     expect(filled(f, small)).toBe(small.length);
   });
 
+  it('scatters without drawing the edges of the panel', () => {
+    for (const cells of [block(25, 12, 10, 28), block(4, 20, 10, 20)]) {
+      const f = new Flock(bounds, seeded());
+      f.place(cells);
+      const first = cells[0]!;
+      f.scatter(first.x + 5, first.y + 12);
+      for (let i = 0; i < 70; i++) {
+        f.step(1 / 30);
+        expect(f.tiles.every((t) => t.x >= 3 && t.x <= bounds.width - 3 && t.y >= 3 && t.y <= 40)).toBe(true);
+        // Never a row or column of tiles pressed against a limit.
+        const flying = f.tiles.filter((t) => t.flight);
+        expect(flying.filter((t) => t.y < 5).length).toBeLessThan(8);
+        expect(flying.filter((t) => t.x > bounds.width - 6).length).toBeLessThan(8);
+      }
+      expect(filled(f, cells)).toBe(cells.length);
+    }
+  });
+
   it('copes with nothing to show', () => {
     const f = new Flock(bounds, seeded());
     f.place([]);

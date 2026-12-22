@@ -53,6 +53,10 @@ export const WANDER: Pace = { spread: 7, air: 1.8, swing: 0.2 };
 export const HOLD = 1.2;
 export const WANDER_HOLD = 14;
 
+/** A tap: the furthest a tile is blown, and the empty margin it leaves along the edges, in tiles. */
+const BURST = 24;
+const EDGE = 3;
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -150,18 +154,32 @@ export class Flock {
     tile.next = null;
   }
 
-  /** A tap: everything near it is blown away, then comes back one by one. */
+  /**
+   * A tap: everything near it is blown up and outwards, then comes back one by one. The cloud thins
+   * out well before the edges of the canvas, so the canvas never shows as a box.
+   */
   scatter(x: number, y: number) {
     const { width, height } = this.bounds;
     const near = Math.max(12, Math.min(width, height) * 0.45);
+    /** How far a tile can go from `from` along `dir` before it comes close to an edge. */
+    const room = (from: number, dir: number, size: number) => (dir === 0 ? Infinity : Math.max(0, (dir > 0 ? size - EDGE - from : from - EDGE) / Math.abs(dir)));
     for (const t of this.tiles) {
       const dx = t.x - x;
       const dy = t.y - y;
-      const d = Math.hypot(dx, dy) + 0.5;
+      const d = Math.hypot(dx, dy);
       if (d > near) continue;
-      const push = (near * 1.5) / (0.6 + d / near) / d;
-      const px = clamp(t.x + dx * push + (this.random() - 0.5) * 8, 1, width - 2);
-      const py = clamp(t.y + dy * push + (this.random() - 0.5) * 8, 1, height - 2);
+      const angle = Math.atan2(dy, dx) + (this.random() - 0.5) * 1.2;
+      let ux = Math.cos(angle);
+      // The coach stands on something, so nothing flies down through it.
+      const uy = -Math.abs(Math.sin(angle));
+      const wish = BURST * (0.3 + 0.7 * this.random()) * (1.15 - 0.6 * (d / near));
+      // Next to the side of the screen it flies to the open side instead.
+      if (room(t.x, ux, width) < wish) ux = room(t.x, -ux, width) > room(t.x, ux, width) ? -ux : ux;
+      const free = Math.min(room(t.x, ux, width), room(t.y, uy, height));
+      // Slows down towards the limit instead of stopping at it, which would draw a straight line.
+      const far = free > 0 ? wish / (1 + wish / free) : 0;
+      const px = t.x + ux * far;
+      const py = t.y + uy * far;
       t.flight = { start: this.time, length: 0.9 + this.random() * 1.3, path: [t.x, t.y, px, py, px, py, t.home.x, t.home.y] };
     }
   }
