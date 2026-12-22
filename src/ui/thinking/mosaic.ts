@@ -5,9 +5,9 @@ import type { Cell, Shade, Tile } from './flock';
 export type Tone = 'dark' | 'light';
 
 /** Dark wood on the light page, pale wood on the dark one. */
-export const COLORS: Record<Tone, Record<Shade | 'glint', string>> = {
-  light: { light: '#7a4a35', mid: '#5b3524', dark: '#3a2117', mark: '#d3a855', glint: '#a87a35' },
-  dark: { light: '#fbf3e2', mid: '#e8d3ab', dark: '#a8714f', mark: '#a2452c', glint: '#d3a855' },
+export const COLORS: Record<Tone, Record<Shade, string>> = {
+  light: { light: '#7a4a35', mid: '#5b3524', dark: '#3a2117', mark: '#d3a855' },
+  dark: { light: '#fbf3e2', mid: '#e8d3ab', dark: '#a8714f', mark: '#a2452c' },
 };
 const FULL = 'KQRBN#';
 const FAINT = "·:'.";
@@ -66,6 +66,18 @@ export function pieceCells(type: PieceType, h: number, centre: number, floor: nu
   return cells;
 }
 
+/** How far the figure has swelled, from 0 to 1, around the middle of its foot. */
+export interface Breath {
+  depth: number;
+  x: number;
+  y: number;
+}
+const WIDER = 0.035;
+const TALLER = 0.045;
+
+/** Where a breathing figure shows a point, in tile units. */
+export const breathed = (b: Breath, x: number, y: number): [number, number] => [b.x + (x - b.x) * (1 + WIDER * b.depth), b.y + (y - b.y) * (1 + TALLER * b.depth)];
+
 export interface Frame {
   tiles: Tile[];
   time: number;
@@ -76,6 +88,7 @@ export interface Frame {
   height: number;
   /** Tiles on their way back are see-through, because the answer is already there to read. */
   faint: boolean;
+  breath: Breath;
   /** The resting coach blinks now and then. */
   blink: boolean;
 }
@@ -85,11 +98,12 @@ export function drawTiles(g: CanvasRenderingContext2D, f: Frame) {
   const colors = COLORS[f.tone];
   const [pale, ink] = ['#fff0d7', '#3c1c10'];
   g.clearRect(0, 0, width, height);
+  const [ox, oy] = breathed(f.breath, 0, 0);
+  g.transform(1 + WIDER * f.breath.depth, 0, 0, 1 + TALLER * f.breath.depth, ox * size, oy * size);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = `700 ${size * 0.72}px Inter, sans-serif`;
   const cols = Math.ceil(width / size);
-  const sweep = (time * 22) % (cols * 2.2);
 
   // Several tiles can share a cell: one at rest wins over one flying past.
   const cells = new Map<number, { x: number; y: number; tile: Tile }>();
@@ -108,14 +122,13 @@ export function drawTiles(g: CanvasRenderingContext2D, f: Frame) {
   for (const { x, y, tile } of cells.values()) {
     const h = hash(x, y);
     const shade = f.blink && tile.home.shade === 'mark' ? 'mid' : tile.home.shade;
-    const glint = !tile.flight && Math.abs(x + y * 0.5 - sweep) < 2.2;
     const X = x * size;
     const Y = y * size;
     g.globalAlpha = tile.flight ? (f.faint ? 0.4 : 0.82) : 1;
-    g.fillStyle = glint ? colors.glint : colors[shade];
+    g.fillStyle = colors[shade];
     g.fillRect(X + 0.5, Y + 0.5, size - 1, size - 1);
     g.globalAlpha = tile.flight && f.faint ? 0.25 : 0.6;
-    const onPale = f.tone === 'dark' ? shade === 'light' || shade === 'mid' || glint : shade === 'mark';
+    const onPale = f.tone === 'dark' ? shade === 'light' || shade === 'mid' : shade === 'mark';
     g.fillStyle = onPale ? ink : pale;
     g.fillText(letter(FULL, h), X + size / 2, Y + size / 2 + 0.4);
     // A little dust around the edges.

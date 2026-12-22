@@ -7,11 +7,13 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { useDark } from '../../appearance';
 import { Flock, type Cell, type Tile } from './flock';
-import { COLORS, drawTiles, ORDER, pieceCells, type PieceType } from './mosaic';
+import { breathed, COLORS, drawTiles, type Breath, ORDER, pieceCells, type PieceType } from './mosaic';
 
 const MOVING_MS = 31;
-/** Nothing but a slow glint changes at rest, so fewer frames save battery. */
-const RESTING_MS = 80;
+/** Only a slow breath moves at rest, so fewer frames save battery. */
+const RESTING_MS = 48;
+/** Seconds for one breath, in and out. */
+const BREATH = 4.6;
 
 interface Scene {
   size: number;
@@ -43,7 +45,7 @@ const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; place: string; scene: (canvas: HTMLCanvasElement) => Scene; lender?: Ref<TileLender> }) {
   const dark = useDark();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef<{ flock: Flock; scene: Scene; width: number; height: number; thinking: boolean } | null>(null);
+  const live = useRef<{ flock: Flock; scene: Scene; width: number; height: number; thinking: boolean; breath: Breath } | null>(null);
   const want = useRef(thinking);
   want.current = thinking;
   const layOut = useRef(scene);
@@ -79,7 +81,7 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       const had = cur ? shapeIn(cur.scene, cur.flock) : -1;
       const start = had >= 0 ? had : Math.floor(Math.random() * ORDER.length);
       flock.place(s.rest?.[start] ?? Array.from({ length: count }, (_, i) => ({ x: -3, y: (i / count) * (height / s.size), shade: 'light' as const })), count);
-      live.current = { flock, scene: s, width, height, thinking: false };
+      live.current = { flock, scene: s, width, height, thinking: false, breath: { depth: 0, x: 0, y: 0 } };
       settle(flock, s, start, true);
       sync();
     };
@@ -109,6 +111,8 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
     let raf = 0;
     let last = performance.now();
     let time = 0;
+    let calm = 0;
+    let breathing = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const cur = live.current;
@@ -121,10 +125,14 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
       if (!still) {
         time += dt;
         cur.flock.step(dt);
+        // It breathes only at rest: each breath starts from nothing, and fades out when the tiles leave.
+        calm = moving ? Math.max(0, calm - dt * 2) : Math.min(1, calm + dt);
+        breathing = calm > 0 ? breathing + dt : 0;
+        cur.breath = { ...foot(cur.flock.shape), depth: calm * (0.5 - 0.5 * Math.cos((breathing / BREATH) * Math.PI * 2)) };
       }
       const d = el.width / cur.width;
       g.setTransform(d, 0, 0, d, 0, 0);
-      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, blink: !still && !moving && shapeIn(cur.scene, cur.flock) === KNIGHT && time % 4.7 < 0.16 });
+      drawTiles(g, { tiles: cur.flock.tiles, time, tone, size: cur.scene.size, width: cur.width, height: cur.height, faint: !cur.thinking, breath: cur.breath, blink: !still && !moving && shapeIn(cur.scene, cur.flock) === KNIGHT && time % 4.7 < 0.16 });
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
@@ -138,7 +146,8 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
         where: () => {
           const r = canvas.current?.getBoundingClientRect();
           const size = live.current?.scene.size ?? 0;
-          return [(r?.left ?? 0) + first.home.x * size, (r?.top ?? 0) + first.home.y * size];
+          const [x, y] = live.current ? breathed(live.current.breath, first.home.x, first.home.y) : [0, 0];
+          return [(r?.left ?? 0) + x * size, (r?.top ?? 0) + y * size];
         },
         back: () => tiles.forEach((t) => (t.away = false)),
       };
@@ -180,6 +189,17 @@ function TileCanvas({ thinking, place, scene, lender }: { thinking: boolean; pla
 }
 
 const sameSpot = (a?: Cell[], b?: Cell[]) => a?.length === b?.length && a?.[0]?.x === b?.[0]?.x && a?.[0]?.y === b?.[0]?.y;
+
+/** The middle of the row a shape stands on. */
+function foot(shape: Cell[]) {
+  let [left, right, y] = [Infinity, -Infinity, 0];
+  for (const c of shape) {
+    left = Math.min(left, c.x);
+    right = Math.max(right, c.x + 1);
+    y = Math.max(y, c.y + 1);
+  }
+  return { x: shape.length ? (left + right) / 2 : 0, y };
+}
 
 const KNIGHT = ORDER.indexOf('N');
 
