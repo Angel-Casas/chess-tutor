@@ -14,8 +14,9 @@ const RIPPLE: Record<Tone, string> = { light: '#bd9277', dark: '#a97c5a' };
 const FULL = 'KQRBN#';
 const FAINT = "·:'.";
 
-export type PieceType = 'P' | 'N' | 'B' | 'R' | 'Q' | 'K';
-export const ORDER: readonly PieceType[] = ['P', 'N', 'B', 'R', 'Q', 'K'];
+export type PieceType = 'P' | 'N' | 'R' | 'Q' | 'K';
+/** The shapes the coach takes. No bishop: its outline doesn't read well as a figure on its own. */
+export const ORDER: readonly PieceType[] = ['P', 'N', 'R', 'Q', 'K'];
 
 function hash(x: number, y: number) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
